@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="icon_bg">#1B2430</color>
+  <!-- Кольори віджета. Пари *_auto / *_dyn мають варіант у values-night: лаунчер перемикає їх сам -->
+  <color name="w_white">#FFFFFFFF</color>
+  <color name="w_black">#FF16181C</color>
+  <color name="w_card_light">#F2FFFFFF</color>
+  <color name="w_card_dark">#F21B1D22</color>
+  <color name="w_text_auto">@color/w_black</color>
+  <color name="w_card_auto">@color/w_card_light</color>
+  <color name="w_text_dyn">@android:color/system_accent1_900</color>
+  <color name="w_card_dyn">@android:color/system_accent1_100</color>
+  <!-- Невидимий текст, від якого лишається тінь. Не 00: повністю прозорий текст система не малює взагалі -->
+  <color name="w_shadow_only">#01FFFFFF</color>
+  <!-- Спецстилі 3.0.25 -->
+  <color name="w_red_one">#FFD0103A</color>
+  <color name="w_outline_fill">#FF1B1D22</color>
+  <color name="w_outline_main">#FFFCEE0A</color>
+  <color name="w_outline_second">#FF00F0FF</color>
+  <color name="w_yellow">#FFFFFF00</color>
+</resources>

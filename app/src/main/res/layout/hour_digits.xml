@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Цифри годин, пофарбовані окремо. Як це працює — див. RedDigit.kt.
+     Усі ширини задають невидимі «0» і «00» (size_*): їх міряє сам лаунчер своїм шрифтом і своєю щільністю
+     екрана, тому віконця cell1, cell2 збігаються з цифрами в будь-якій темі. 2000dp — «скільки завгодно»:
+     усередині текст не переноситься, а зайве обрізає віконце -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:layoutDirection="ltr">
+  <TextView android:id="@+id/size_first" style="@style/HourDigit.Size" android:text="0" android:layout_alignParentLeft="true"/>
+  <TextView android:id="@+id/size_second" style="@style/HourDigit.Size" android:text="0" android:layout_alignParentRight="true"/>
+
+  <FrameLayout android:id="@+id/cell1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:layout_alignLeft="@id/size_first" android:layout_alignRight="@id/size_first">
+    <!-- Перша цифра двозначної години; однозначна стоїть праворуч, поза віконцем -->
+    <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="left" android:gravity="left">
+      <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <TextView android:id="@+id/size_box1" style="@style/HourDigit.Size" android:text="00"/>
+        <LinearLayout android:id="@+id/box1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="right"
+          android:layout_alignLeft="@id/size_box1" android:layout_alignRight="@id/size_box1">
+          <TextClock android:id="@+id/first" style="@style/HourDigit" android:textColor="@color/w_red_one"/>
+        </LinearLayout>
+      </RelativeLayout>
+    </LinearLayout>
+    <!-- «0» перед однозначною годиною. Дві прозорі години поспіль: однозначні лишають справа місце для «0»,
+         двозначні займають його все. Смуга «000:» завширшки в три з чвертю цифри — з запасом на будь-який шрифт -->
+    <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right">
+      <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <TextView android:id="@+id/size_zero" style="@style/HourDigit.Size" android:text="000:"/>
+        <LinearLayout android:id="@+id/zero_strip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false"
+          android:layout_alignLeft="@id/size_zero" android:layout_alignRight="@id/size_zero">
+          <TextClock android:id="@+id/zero_push1" style="@style/HourDigit" android:singleLine="true" android:textColor="@android:color/transparent"/>
+          <TextClock android:id="@+id/zero_push2" style="@style/HourDigit" android:singleLine="true" android:textColor="@android:color/transparent"/>
+          <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+            <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right">
+              <TextClock android:id="@+id/zero" style="@style/HourDigit"/>
+            </LinearLayout>
+          </FrameLayout>
+        </LinearLayout>
+      </RelativeLayout>
+    </LinearLayout>
+  </FrameLayout>
+
+  <FrameLayout android:id="@+id/cell2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:layout_alignLeft="@id/size_second" android:layout_alignRight="@id/size_second">
+    <!-- Друга цифра двозначної години. Дві прозорі години притиснуті праворуч до смуги «000:»: двозначні
+         дістають до віконця разом із цифрою, а однозначні лишають усе поза ним -->
+    <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="left" android:gravity="left">
+      <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <TextView android:id="@+id/size_box2" style="@style/HourDigit.Size" android:text="000:"/>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="right"
+          android:layout_alignLeft="@id/size_box2" android:layout_alignRight="@id/size_box2">
+          <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+              <TextClock android:id="@+id/second_push1" style="@style/HourDigit" android:singleLine="true" android:textColor="@android:color/transparent"/>
+              <TextClock android:id="@+id/second_push2" style="@style/HourDigit" android:singleLine="true" android:textColor="@android:color/transparent"/>
+            </LinearLayout>
+            <TextView android:id="@+id/size_digit2" style="@style/HourDigit.Size" android:text="0"/>
+            <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+              android:layout_alignLeft="@id/size_digit2" android:layout_alignRight="@id/size_digit2">
+              <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right">
+                <TextClock android:id="@+id/second" style="@style/HourDigit"/>
+              </LinearLayout>
+            </FrameLayout>
+          </RelativeLayout>
+        </LinearLayout>
+      </RelativeLayout>
+    </LinearLayout>
+    <!-- Однозначна година: після «0» або сама (12-годинний формат без нуля, тоді обидва віконця збігаються) -->
+    <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right">
+      <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <TextView android:id="@+id/size_single" style="@style/HourDigit.Size" android:text="000:"/>
+        <LinearLayout android:id="@+id/single_strip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false"
+          android:layout_alignLeft="@id/size_single" android:layout_alignRight="@id/size_single">
+          <TextClock android:id="@+id/single_push1" style="@style/HourDigit" android:singleLine="true" android:textColor="@android:color/transparent"/>
+          <TextClock android:id="@+id/single_push2" style="@style/HourDigit" android:singleLine="true" android:textColor="@android:color/transparent"/>
+          <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+            <LinearLayout android:layout_width="2000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right">
+              <TextClock android:id="@+id/single" style="@style/HourDigit" android:textColor="@color/w_red_one"/>
+            </LinearLayout>
+          </FrameLayout>
+        </LinearLayout>
+      </RelativeLayout>
+    </LinearLayout>
+  </FrameLayout>
+</RelativeLayout>

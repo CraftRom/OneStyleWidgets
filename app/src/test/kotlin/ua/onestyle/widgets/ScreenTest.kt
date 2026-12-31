@@ -1,0 +1,142 @@
+package ua.onestyle.widgets
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.work.testing.WorkManagerTestInitHelper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+import ua.onestyle.widgets.data.*
+import ua.onestyle.widgets.ui.ConfigActivity
+import ua.onestyle.widgets.ui.MainActivity
+import ua.onestyle.widgets.ui.WeatherActivity
+import ua.onestyle.widgets.weather.*
+import ua.onestyle.widgets.widget.WidgetUpdater
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [31, 36], qualifiers = "uk-rUA-w411dp-h891dp-420dpi")
+class ScreenTest {
+    @Before fun setUp() {
+        setTime(LocalDateTime.of(2026, 12, 30, 15, 42))
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        WeatherStore(app).run {
+            place = Place("Київ", 50.45, 30.52, "Україна")
+            save(sample.copy(days = List(5) { DayForecast(LocalDate.of(2026, 12, 30).plusDays(it.toLong()), Condition.entries[it * 2], -3.0 - it, 2.0 + it) }))
+        }
+    }
+
+
+    private fun View.all(): Sequence<View> = sequence { yield(this@all); if (this@all is ViewGroup) for (i in 0 until childCount) yieldAll(getChildAt(i).all()) }
+    private fun Activity.find(text: Int) = window.decorView.all().filterIsInstance<TextView>().first { it.text.toString() == getString(text) }
+    private fun Activity.shot(name: String) {
+        idle()
+        val v = window.decorView
+        Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }.save("screen/$name-${android.os.Build.VERSION.SDK_INT}")
+    }
+
+    @Test fun main() {
+        addWidget(Kind.CLOCK, 3)
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        a.find(R.string.sec_widgets); a.shot("main")
+    }
+
+    @Test fun details() { Robolectric.buildActivity(WeatherActivity::class.java).setup().get().shot("details") }
+
+    @Test fun config() {
+        for ((i, kind) in Kind.entries.withIndex()) {
+            addWidget(kind, 10 + i)
+            val a = Robolectric.buildActivity(ConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 10 + i)).setup().get()
+            assertEquals(Activity.RESULT_CANCELED, shadowOf(a).resultCode)
+            a.find(R.string.red_one).performClick()
+            assertEquals(false, WidgetConfigStore(app).load(10 + i).redOne)
+            a.shot("config_${kind.key}")
+            a.find(R.string.done).performClick()
+            assertEquals(Activity.RESULT_OK, shadowOf(a).resultCode)
+            assertEquals(10 + i, shadowOf(a).resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
+        }
+    }
+
+    @Test fun configWithoutWidgetCloses() = assertTrue(Robolectric.buildActivity(ConfigActivity::class.java).setup().get().isFinishing)
+
+    @Test fun storeRoundTripAndRemap() {
+        val s = WidgetConfigStore(app)
+        val c = WidgetConfig(Style.OUTLINE, Theme.DYNAMIC, ua.onestyle.widgets.data.Scale.FILL, false, Hours.H12, true, true, true, mapOf(Zone.DATE to Action.APP + "x.y"))
+        s.save(1, c); s.save(11, WidgetConfig())
+        assertEquals(c, s.load(1))
+        s.remap(intArrayOf(1, 2), intArrayOf(2, 3))                         // нові id перетинаються зі старими
+        assertEquals(c, s.load(2)); assertEquals(WidgetConfig(), s.load(3)); assertEquals(WidgetConfig(), s.load(1))
+    }
+
+    /** Пошук → список однойменних → перевірка → вибір. */
+    @Test fun choosingPlace() {
+        val real = Http.transport
+        Http.transport = { url ->
+            if ("nominatim" in url) """[
+                {"lat":"46.9758","lon":"31.9939","addresstype":"city","name":"Миколаїв","address":{"municipality":"Миколаївська міська громада","district":"Миколаївський район","state":"Миколаївська область","country":"Україна"},"extratags":{"population":"470011"}},
+                {"lat":"49.5237","lon":"23.9853","addresstype":"town","name":"Миколаїв","address":{"municipality":"Миколаївська міська громада","district":"Стрийський район","state":"Львівська область","country":"Україна"},"extratags":{"population":"14498"}},
+                {"lat":"49.5831","lon":"26.8409","addresstype":"village","name":"Миколаїв","address":{"municipality":"Чорноострівська селищна громада","district":"Хмельницький район","state":"Хмельницька область","country":"Україна"}}]"""
+            else throw HttpException(503)
+        }
+        try {
+            val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+            a.click(R.string.place)
+            dialog().window!!.decorView.all().filterIsInstance<EditText>().first().setText("Миколаїв")
+            dialogShot("place_search")
+            val first = dialog()
+            first.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            Thread.sleep(500); idle()
+            assertTrue(dialog() === first)                                  // Geocoder у Robolectric «зависає» — чекаємо лише до межі
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
+            dialogShot("place_list")
+            dialog().listView.run { performItemClick(null, 1, 1L) }; idle()
+            dialogShot("place_confirm")
+            dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle()
+            assertEquals(Place("Миколаїв", 49.5237, 23.9853, "Львівська область, Стрийський район"), WeatherStore(app).place)
+        } finally { Http.transport = real }
+    }
+
+    /** Google без ключа не вмикається; з ключем стає провайдером одразу, стертий ключ повертає Open-Meteo. */
+    @Test fun googleKey() {
+        val store = WeatherStore(app)
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        a.click(R.string.provider); dialogShot("provider")
+        dialog().listView.run { performItemClick(null, 0, 0L) }; idle()
+        assertEquals(Provider.OPEN_METEO, store.provider); dialogShot("google_key")
+        fun enter(key: String) {
+            dialog().window!!.decorView.all().filterIsInstance<EditText>().first().setText(key)
+            dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle()
+        }
+        enter("abc-1234"); assertEquals(Provider.GOOGLE, store.provider); a.shot("main_google")
+        a.window.decorView.all().filterIsInstance<TextView>().first { it.text.toString() == app.getString(R.string.provider_key, "Google Weather") }.let { (it.parent as View).performClick() }; idle()
+        enter(""); assertEquals(Provider.OPEN_METEO, store.provider)
+    }
+
+    private fun Activity.click(text: Int) { (find(text).parent as View).performClick(); idle() }
+    private fun dialog() = ShadowDialog.getLatestDialog() as AlertDialog
+    private fun dialogShot(name: String) {
+        idle()
+        val v = dialog().window!!.decorView
+        Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }.save("screen/$name-${android.os.Build.VERSION.SDK_INT}")
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Кеш погоди не потрібен у копії, а ключ API не має її покидати -->
+<data-extraction-rules>
+  <cloud-backup><exclude domain="sharedpref" path="weather.xml"/><exclude domain="sharedpref" path="secrets.xml"/></cloud-backup>
+  <device-transfer><exclude domain="sharedpref" path="weather.xml"/></device-transfer>
+</data-extraction-rules>

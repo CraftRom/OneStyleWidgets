@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Згенеровано tools/make_layouts.py — не редагувати вручну -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_layout" android:background="@drawable/widget_bg_preview" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:padding="18dp">
+<!-- Порожнє поле згори. Окремий елемент, бо поля RemoteViews задає лише в px, а висоту — в dp -->
+<FrameLayout android:id="@+id/head" android:layout_width="1dp" android:layout_height="1px"/>
+<LinearLayout android:id="@+id/weather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" >
+<LinearLayout android:id="@+id/temperature" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true" android:layoutDirection="ltr" >
+<TextView android:id="@+id/temp" android:text="18" style="@style/Shadow.Modern" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="48dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:letterSpacing="-0.03" android:fontFeatureSettings="pnum" />
+<TextView android:id="@+id/degree" style="@style/Shadow.Modern" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="48dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:letterSpacing="-0.03" android:text="°" />
+<ImageView android:id="@+id/weather_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center_vertical" android:src="@drawable/wx_clear_day" android:contentDescription="@null" android:visibility="gone"/>
+</LinearLayout>
+<TextView android:id="@+id/weather_des" android:text="@string/preview_weather" style="@style/Shadow.Modern" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="14dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:ellipsize="end" />
+</LinearLayout>
+<LinearLayout android:id="@+id/slogan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+<TextView android:id="@+id/slogan1" style="@style/Shadow.Modern" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="24dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:letterSpacing="-0.03" />
+<TextView android:id="@+id/slogan2" style="@style/Shadow.Modern" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="24dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:letterSpacing="-0.03" />
+</LinearLayout>
+<RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content"><TextClock android:id="@+id/date_text" style="@style/Shadow.Modern" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="14dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:format12Hour="EEEE, d MMMM" android:format24Hour="EEEE, d MMMM" /><FrameLayout android:id="@+id/date_months" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:layout_alignTop="@id/date_text" android:layout_alignBottom="@id/date_text"/></RelativeLayout>
+</LinearLayout>

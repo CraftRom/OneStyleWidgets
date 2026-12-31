@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Остання страховка, якщо оболонка скасувала і WorkManager, і наш будильник.
+     Частіше не варто: цей таймер система ставить будильником, що будить телефон -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/desc_weather"
+  android:minWidth="180dp" android:minHeight="110dp"
+  android:minResizeWidth="110dp" android:minResizeHeight="40dp"
+  android:targetCellWidth="4" android:targetCellHeight="2"
+  android:updatePeriodMillis="21600000"
+  android:initialLayout="@layout/w_weather_wall"
+  android:previewLayout="@layout/preview_weather" android:previewImage="@drawable/preview_weather"
+  android:configure="ua.onestyle.widgets.ui.ConfigActivity"
+  android:widgetFeatures="reconfigurable"
+  android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />

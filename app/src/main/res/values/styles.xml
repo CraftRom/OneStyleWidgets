@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Тіні з оригінальних styles.xml -->
+  <style name="Shadow.Modern" parent=""><item name="android:shadowColor">#26000000</item><item name="android:shadowDy">4</item><item name="android:shadowRadius">4</item></style>
+  <style name="Shadow.Classic" parent=""><item name="android:shadowColor">#66000000</item><item name="android:shadowDy">5.25</item><item name="android:shadowRadius">6</item></style>
+  <!-- Окремі цифри годин, див. RedDigit.kt -->
+  <style name="HourDigit" parent="">
+    <item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:maxLines">1</item>
+    <item name="android:fontFamily">sans-serif-light</item><item name="android:fontFeatureSettings">tnum</item>
+    <item name="android:format12Hour">H</item><item name="android:format24Hour">H</item>
+  </style>
+  <style name="HourDigit.Size"><item name="android:visibility">invisible</item></style>
+  <style name="AppTheme" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar"/>
+</resources>

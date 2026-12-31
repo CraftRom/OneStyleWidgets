@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Час малює лаунчер, тож ми тут не потрібні. Раз на добу — страховка для назви місяця (MonthName).
+     Частіше не варто: цей таймер система ставить будильником, що будить телефон -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/desc_clock"
+  android:minWidth="180dp" android:minHeight="110dp"
+  android:minResizeWidth="110dp" android:minResizeHeight="40dp"
+  android:targetCellWidth="4" android:targetCellHeight="2"
+  android:updatePeriodMillis="86400000"
+  android:initialLayout="@layout/w_clock_wall"
+  android:previewLayout="@layout/preview_clock" android:previewImage="@drawable/preview_clock"
+  android:configure="ua.onestyle.widgets.ui.ConfigActivity"
+  android:widgetFeatures="reconfigurable|configuration_optional"
+  android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />

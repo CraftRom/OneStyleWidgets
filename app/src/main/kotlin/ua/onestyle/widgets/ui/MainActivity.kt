@@ -1,0 +1,97 @@
+package ua.onestyle.widgets.ui
+
+import android.app.ActivityManager
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import ua.onestyle.widgets.R
+import ua.onestyle.widgets.data.Kind
+import ua.onestyle.widgets.data.WidgetConfigStore
+import ua.onestyle.widgets.weather.WeatherScheduler
+import ua.onestyle.widgets.weather.WeatherStore
+import ua.onestyle.widgets.widget.WidgetUpdater
+
+/** Головний екран: додати віджет, налаштувати наявні, погода, підказки для оболонки. */
+class MainActivity : AppCompatActivity() {
+    private lateinit var form: Form
+    private lateinit var weather: WeatherSettings
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        form = Form(this)
+        weather = WeatherSettings(this, form) {}
+        form.show()
+    }
+
+    /** Перелік віджетів міг змінитися, поки екран був у фоні. */
+    override fun onStart() {
+        super.onStart()
+        WidgetUpdater.updateAll(this)
+        // Оболонка могла скасувати фонову роботу: відкритий застосунок — гарантована нагода все відновити
+        if (WidgetUpdater.hasWeather(this)) { WeatherScheduler.schedule(this); WeatherScheduler.catchUp(this) }
+        form.clear()
+        form.title(getString(R.string.app_name))
+
+        val widgets = Kind.entries.flatMap { k -> WidgetUpdater.ids(this, k).map { k to it } }
+        if (widgets.isNotEmpty()) {
+            form.section(R.string.sec_widgets)
+            val configs = WidgetConfigStore(this)
+            for ((kind, id) in widgets) form.row(kind.title, { configs.load(id).run { getString(style.title) + ", " + getString(theme.title) } }) {
+                startActivity(Intent(this, ConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+            }
+        }
+        form.section(R.string.sec_add)
+        Kind.entries.forEach { k -> form.button(k.title) { pin(k) } }
+
+        weather.build()
+        form.button(R.string.a_details, tonal = false) { startActivity(Intent(this, WeatherActivity::class.java)) }
+
+        val oem = Oem.current
+        form.section(R.string.sec_background)
+        form.liveText { if (getSystemService(ActivityManager::class.java).isBackgroundRestricted) getString(R.string.bg_blocked) else null }
+        form.text(getString(oem.hint))
+        if (oem.screens.isNotEmpty()) form.button(R.string.oem_button) { openFirst(oem.screens.map { Intent().setComponent(it) }) }
+        form.button(R.string.oem_details, tonal = oem.screens.isEmpty()) { openFirst(emptyList()) }
+        form.liveText { getString(R.string.source, WeatherStore(this).source) }
+    }
+
+    private fun pin(kind: Kind) {
+        val m = AppWidgetManager.getInstance(this)
+        if (!m.isRequestPinAppWidgetSupported || !m.requestPinAppWidget(WidgetUpdater.component(this, kind), null, null))
+            Toast.makeText(this, R.string.no_pin, Toast.LENGTH_LONG).show()
+    }
+
+    /** Закриті екрани оболонок між версіями зникають, тому завжди є запасний — «Відомості про застосунок». */
+    private fun openFirst(intents: List<Intent>) {
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        for (i in intents + details) try {
+            return startActivity(i)
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
+    }
+}
+
+/** Де в оболонці вмикають автозапуск і знімають обмеження батареї. */
+enum class Oem(private val brands: List<String>, val hint: Int, vararg screens: Pair<String, String>) {
+    XIAOMI(listOf("xiaomi", "redmi", "poco"), R.string.oem_xiaomi,
+        "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+    SAMSUNG(listOf("samsung"), R.string.oem_samsung),
+    OPPO(listOf("oppo", "oneplus", "realme"), R.string.oem_oppo),
+    VIVO(listOf("vivo", "iqoo"), R.string.oem_vivo),
+    HUAWEI(listOf("huawei", "honor"), R.string.oem_huawei),
+    OTHER(emptyList(), R.string.oem_other);
+
+    val screens = screens.map { (pkg, cls) -> ComponentName(pkg, cls) }
+
+    companion object {
+        val current: Oem get() = entries.firstOrNull { o -> o.brands.any { it == Build.BRAND.lowercase() || it == Build.MANUFACTURER.lowercase() } } ?: OTHER
+    }
+}

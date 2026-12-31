@@ -1,0 +1,127 @@
+package ua.onestyle.widgets.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.R as M
+import ua.onestyle.widgets.R
+
+/** Маленький конструктор екранів налаштувань: рядки «назва — значення», перемикачі, кнопки. */
+class Form(private val activity: AppCompatActivity) {
+    init { activity.enableEdgeToEdge() }                 // однаковий вигляд на Android 12–14 і 15+
+
+    private val refreshers = mutableListOf<() -> Unit>()
+    private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+    /** [header] лишається на місці під час прокручування, [footer] — внизу екрана. */
+    fun show(header: View? = null, footer: View? = null) {
+        val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        header?.let { root.addView(it) }
+        val scroll = ScrollView(activity).apply { addView(box); clipToPadding = false }
+        box.setPadding(dp(20), dp(8), dp(20), dp(24))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        footer?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(20), dp(8), dp(20), dp(8)) }) }
+        activity.setContentView(root)
+        // Android 15+: вміст малюється під системними панелями
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val i = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            v.updatePadding(i.left, i.top, i.right, i.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    /** Перечитує значення всіх рядків. */
+    fun refresh() = refreshers.forEach { it() }
+
+    fun clear() { box.removeAllViews(); refreshers.clear() }
+
+    fun title(text: String) = text(text, M.attr.textAppearanceHeadlineSmall).apply { setPadding(0, dp(12), 0, dp(4)) }
+
+    fun section(title: Int) = text(activity.getString(title), M.attr.textAppearanceTitleSmall, androidx.appcompat.R.attr.colorPrimary)
+        .apply { setPadding(0, dp(24), 0, dp(4)); ViewCompat.setAccessibilityHeading(this, true) }
+
+    fun text(text: String, appearance: Int = M.attr.textAppearanceBodyMedium, color: Int = M.attr.colorOnSurface): TextView =
+        TextView(activity).apply { style(appearance, color); this.text = text; setPadding(0, dp(4), 0, dp(4)) }.also(box::addView)
+
+    /** Текст, що оновлюється разом із формою; null — рядок сховано. */
+    fun liveText(value: () -> String?) {
+        val t = text("", color = M.attr.colorOnSurfaceVariant)
+        live { t.text = value(); t.visibility = if (t.text.isNullOrEmpty()) View.GONE else View.VISIBLE }
+    }
+
+    fun row(title: Int, value: () -> String, onClick: () -> Unit) = row(activity.getString(title), value, onClick)
+
+    fun row(title: String, value: () -> String, onClick: () -> Unit) {
+        val name = TextView(activity).apply { style(M.attr.textAppearanceBodyLarge, M.attr.colorOnSurface); text = title }
+        val hint = TextView(activity).apply { style(M.attr.textAppearanceBodyMedium, M.attr.colorOnSurfaceVariant) }
+        box.addView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(60)
+            setPadding(0, dp(8), 0, dp(8))
+            setBackgroundResource(resolve(android.R.attr.selectableItemBackground))
+            addView(name); addView(hint)
+            setOnClickListener { onClick() }
+        })
+        live { hint.text = value() }
+    }
+
+    /** Рядок із вибором одного варіанта зі списку. */
+    fun <T> choice(title: Int, options: List<T>, label: (T) -> String, get: () -> T, set: (T) -> Unit) =
+        row(title, { label(get()) }) {
+            MaterialAlertDialogBuilder(activity).setTitle(title)
+                .setSingleChoiceItems(options.map(label).toTypedArray(), options.indexOf(get())) { d, i -> d.dismiss(); set(options[i]); refresh() }
+                .setNegativeButton(R_CANCEL, null).show()
+        }
+
+    fun switch(title: Int, get: () -> Boolean, set: (Boolean) -> Unit): MaterialSwitch {
+        val s = MaterialSwitch(activity).apply {
+            setText(title); minHeight = dp(56); isChecked = get()
+            setOnCheckedChangeListener { _, on -> if (on != get()) { set(on); refresh() } }
+        }
+        box.addView(s, LinearLayout.LayoutParams(-1, -2))
+        live { s.isChecked = get() }
+        return s
+    }
+
+    fun button(title: Int, tonal: Boolean = true, onClick: () -> Unit) {
+        val style = if (tonal) M.attr.materialButtonTonalStyle else M.attr.materialButtonOutlinedStyle
+        box.addView(MaterialButton(activity, null, style).apply { setText(title); setOnClickListener { onClick() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+    }
+
+    fun add(v: View) = box.addView(v)
+    fun live(update: () -> Unit) { refreshers += update; update() }
+    fun dp(v: Int) = activity.dp(v)
+    fun resolve(attr: Int) = activity.resolve(attr)
+
+    private fun TextView.style(appearance: Int, color: Int) { setTextAppearance(resolve(appearance)); setTextColor(activity.themeColor(color)) }
+
+    private companion object { val R_CANCEL = ua.onestyle.widgets.R.string.cancel }
+}
+
+fun Context.openLink(url: String) = try {
+    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+} catch (_: ActivityNotFoundException) {
+    Toast.makeText(this, R.string.no_app, Toast.LENGTH_SHORT).show()
+}
+fun Context.dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+fun Context.resolve(attr: Int) = TypedValue().also { theme.resolveAttribute(attr, it, true) }.resourceId
+fun Context.themeColor(attr: Int) = com.google.android.material.color.MaterialColors.getColor(this, attr, android.graphics.Color.GRAY)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="w_text_auto">@color/w_white</color>
+  <color name="w_card_auto">@color/w_card_dark</color>
+  <color name="w_text_dyn">@android:color/system_accent1_50</color>
+  <color name="w_card_dyn">@android:color/system_accent1_800</color>
+</resources>
