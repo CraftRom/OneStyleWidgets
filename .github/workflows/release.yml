@@ -1,0 +1,290 @@
+name: Release
+
+# Triggered by pushing a semantic tag, e.g.:
+#   git tag v1.4.1 && git push origin v1.4.1
+# Can also be run manually against an EXISTING tag via workflow_dispatch.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build (e.g. v1.4.1)"
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  LC_ALL: C.UTF-8
+
+jobs:
+  build:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      release_name: ${{ steps.meta.outputs.release_name }}
+      apk_name: ${{ steps.meta.outputs.apk_name }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+
+    steps:
+      - name: Validate tag format
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag '$RELEASE_TAG' does not match vMAJOR.MINOR.PATCH (e.g. v1.4.1, v1.5.0-rc.1)"
+            exit 1
+          fi
+
+      - name: Checkout tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0 # full history + tags: required by git-cliff
+
+      - name: Prepare release metadata
+        id: meta
+        shell: bash
+        run: |
+          TAG="$RELEASE_TAG"
+          BUILD="${{ github.run_number }}"
+
+          # In-app version: tag + build number -> "v1.4.1-build10"
+          VERSION_NAME="${TAG}-build${BUILD}"
+
+          # versionCode derived from the tag so it is monotonic across releases and
+          # never regresses when the workflow file (and thus run_number) is renamed:
+          #   v1.4.1 + build 10 -> 1*1000000 + 4*10000 + 1*100 + 10 = 1040110
+          BASE="${TAG#v}"; BASE="${BASE%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE"
+          VERSION_CODE=$(( 10#$MAJOR * 1000000 + 10#$MINOR * 10000 + 10#$PATCH * 100 + BUILD % 100 ))
+
+          # Tags with a suffix (v1.5.0-rc.1, v1.5.0-beta) publish as prereleases.
+          if [[ "$TAG" == *-* ]]; then PRERELEASE=true; else PRERELEASE=false; fi
+
+          {
+            echo "version_name=$VERSION_NAME"
+            echo "version_code=$VERSION_CODE"
+            echo "release_name=OneStyle Widgets $VERSION_NAME"
+            echo "apk_name=OneStyleWidgets-$VERSION_NAME.apk"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # Without the keystore secrets the APK gets a one-off debug signature.
+      - name: Decode release keystore
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::SIGNING_KEY is not set — the APK gets a temporary signature."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "Keystore decoded: $(stat -c%s "$RUNNER_TEMP/release.jks") bytes"
+
+      # Robolectric завантажує Android під час тестів; без кешу збій мережі валить їх усі.
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
+      - name: Run regression unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build release APK
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          # Keep retries in the workflow so manual runs also work with older tags.
+          log=$(mktemp "$RUNNER_TEMP/gradle-release.XXXXXX")
+          trap 'rm -f "$log"' EXIT
+          for delay in 0 30 90; do
+            if (( delay > 0 )); then
+              echo "::warning::Dependency download rate limited (HTTP 429). Retrying in ${delay}s."
+              sleep "$delay"
+            fi
+            if ./gradlew :app:assembleRelease \
+              -PciVersionCode=${{ steps.meta.outputs.version_code }} \
+              -PciVersionName=${{ steps.meta.outputs.version_name }} 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if ! grep -Eq "Could not (GET|HEAD) 'https?://[^']+'.*Received status code 429 " "$log"; then
+              exit "$status"
+            fi
+          done
+          exit "$status"
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          APK_FILE=$(find app/build/outputs/apk/release -name "*.apk" -print -quit)
+          if [ -z "$APK_FILE" ]; then
+            echo "::error::Release APK not found"
+            exit 1
+          fi
+          cp "$APK_FILE" "dist/${{ steps.meta.outputs.apk_name }}"
+
+      - name: Verify APK signature
+        env:
+          SIGNED: ${{ steps.keystore.outputs.signed }}
+        shell: bash
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          CERTS=$("$APKSIGNER" verify --print-certs "dist/${{ steps.meta.outputs.apk_name }}")
+          echo "$CERTS"
+          if [ "$SIGNED" = "true" ] && grep -q "CN=Android Debug" <<< "$CERTS"; then
+            echo "::error::Keystore is set, but the APK is signed with the debug key."
+            exit 1
+          fi
+
+      - name: Select changelog range
+        id: range
+        shell: bash
+        run: |
+          # Prereleases are skipped so a stable release lists everything since the
+          # previous stable one, matching ignore_tags in cliff.toml.
+          PREVIOUS=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' "$RELEASE_TAG^" 2>/dev/null || true)
+          # The very first release has no previous tag: an empty range lists the whole history.
+          # (git-cliff takes a lone tag for a commit id and fails.)
+          echo "value=${PREVIOUS:+$PREVIOUS..$RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate changelog
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
+        with:
+          config: cliff.toml
+          args: --tag ${{ env.RELEASE_TAG }} --strip header --output CHANGELOG.md ${{ steps.range.outputs.value }}
+
+      - name: Note the temporary signature
+        if: steps.keystore.outputs.signed != 'true'
+        shell: bash
+        run: |
+          {
+            echo
+            echo "> **Note:** this APK has a temporary signature. To install it over another version, or to update from it, uninstall the app first; the saved settings are lost."
+          } > note.md
+          sudo tee -a CHANGELOG.md < note.md > /dev/null
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ env.RELEASE_TAG }}
+          path: |
+            dist/${{ steps.meta.outputs.apk_name }}
+            CHANGELOG.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    runs-on: ubuntu-latest
+    needs: build
+    # Forks of this repository must not publish releases by accident.
+    if: ${{ !github.event.repository.fork }}
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ env.RELEASE_TAG }}
+
+      - name: Publish release with APK
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ needs.build.outputs.release_name }}
+          body_path: CHANGELOG.md
+          prerelease: ${{ needs.build.outputs.prerelease }}
+          make_latest: ${{ needs.build.outputs.prerelease == 'true' && 'false' || 'true' }}
+          files: dist/${{ needs.build.outputs.apk_name }}
+          token: ${{ github.token }}
+
+  notify:
+    name: Notify Telegram
+    runs-on: ubuntu-latest
+    needs: [build, publish]
+    permissions:
+      contents: read
+
+    steps:
+      # The script comes from the workflow's own revision: an older tag may not have it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ env.RELEASE_TAG }}
+
+      - name: Send message and APK
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_THREAD_ID: ${{ secrets.TG_CHAT_THREAD_ID }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          STATUS: ${{ needs.build.outputs.prerelease == 'true' && 'Pre-release' || 'Stable Release' }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ env.RELEASE_TAG }}
+        shell: bash
+        run: |
+          if [ -z "$TG_BOT_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            echo "::notice::Telegram secrets are not set, skipping the notification."
+            exit 0
+          fi
+
+          MESSAGE=$(python3 .github/scripts/telegram_message.py CHANGELOG.md)
+
+          TARGET=(--form-string "chat_id=$TG_CHAT_ID")
+          if [ -n "$TG_THREAD_ID" ]; then TARGET+=(--form-string "message_thread_id=$TG_THREAD_ID"); fi
+          API="https://api.telegram.org/bot$TG_BOT_TOKEN"
+
+          curl -sS --fail-with-body --retry 3 "$API/sendMessage" "${TARGET[@]}" \
+            --form-string "text=$MESSAGE" \
+            --form-string parse_mode=HTML \
+            --form-string disable_web_page_preview=true
+
+          zip -jq "$APK_NAME.zip" "dist/$APK_NAME"
+          curl -sS --fail-with-body --retry 3 "$API/sendDocument" "${TARGET[@]}" \
+            -F "document=@$APK_NAME.zip"
