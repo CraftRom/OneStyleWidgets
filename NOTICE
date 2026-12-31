@@ -1,6 +1,6 @@
 OneStyle Widgets
 Copyright 2026 The OneStyle Widgets contributors
 
-The release workflow, the changelog settings (cliff.toml) and the Telegram script
-are adapted from CraftForge, https://github.com/CraftRom/CraftForge,
+The release workflow, the changelog settings (cliff.toml), the Telegram script
+and the in-app updater are adapted from CraftForge, https://github.com/CraftRom/CraftForge,
 licensed under the Apache License 2.0.

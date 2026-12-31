@@ -51,6 +51,9 @@ fun view(w: Weather? = sample, place: String? = "Київ") = WeatherView(w, Uni
 fun addWidget(kind: Kind, id: Int) = shadowOf(AppWidgetManager.getInstance(app))
     .addBoundWidget(id, AppWidgetProviderInfo().apply { provider = WidgetUpdater.component(app, kind); initialLayout = R.layout.w_clock_wall })
 
+/** Головний екран раз на добу питає GitHub про оновлення; тестам це не потрібно. */
+fun noUpdates() { ua.onestyle.widgets.update.Updater.instance = ua.onestyle.widgets.update.Updater(app).apply { isAutomatic = false } }
+
 /** Малює RemoteViews так, як це робить лаунчер: apply() у чужому контейнері. */
 class Host {
     val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()

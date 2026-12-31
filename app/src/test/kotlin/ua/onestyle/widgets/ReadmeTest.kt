@@ -48,6 +48,7 @@ class ReadmeTest {
     }
 
     @Test fun screens() {
+        noUpdates()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         WeatherStore(app).run {
             place = Place("Kyiv", 50.45, 30.52, "Ukraine")

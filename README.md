@@ -53,6 +53,7 @@
 - **Weather from several services.** Open-Meteo and MET Norway work without a key; Google Weather and OpenWeather use your own key. If one service fails, a backup takes over.
 - **The right town.** Search shows region, district and population, so places with the same name are easy to tell apart. Coordinates work too.
 - **Your own taps.** Time, date, weather and the empty area can each open the clock, the calendar, the weather, any app, or nothing.
+- **Updates from the app.** The app finds new releases on GitHub, shows what changed, then downloads and installs them.
 - **Careful with the battery.** No permanent service, no exact alarms, no request while the data is fresh.
 
 ## Getting started
@@ -63,9 +64,13 @@
 
 On HyperOS, One UI and ColorOS, weather updates may need autostart and unrestricted battery use. The main screen has a hint and a button for your phone. The clock works without this. If something looks wrong, see [troubleshooting](docs/TROUBLESHOOTING.md) (in Ukrainian).
 
+### Updates
+
+Open **App updates** at the bottom of the main screen. The app also checks once a day while it is open; you can turn this off there. Before installing, it verifies the checksum, version and signing key. The first time, Android asks you to allow installs from this app.
+
 ## Privacy
 
-The app has no server, ads or analytics. Weather services receive the coordinates of the chosen place, search services receive the text you type. Your API keys stay on the phone. Location is optional and is asked for only when you tap **Use my location**.
+The app has no server, ads or analytics. Weather services receive the coordinates of the chosen place, search services receive the text you type, and GitHub is asked for the list of releases. Your API keys stay on the phone. Location is optional and is asked for only when you tap **Use my location**.
 
 ## Build and test
 
@@ -87,10 +92,10 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. Without y
 <details>
 <summary><strong>Releases and changelog</strong></summary>
 
-Pushing a version tag starts the [release workflow](.github/workflows/release.yml). It runs the tests, builds and verifies the APK, writes the changelog from commit messages with [git-cliff](cliff.toml) and publishes a GitHub release. Suffixed tags such as `v1.5.0-rc.1` become prereleases.
+Pushing a version tag starts the [release workflow](.github/workflows/release.yml). It runs the tests, builds and verifies the APK, writes the changelog from commit messages with [git-cliff](cliff.toml) and publishes a GitHub release. Suffixed tags such as `v1.6.0-rc.1` become prereleases.
 
 ```bash
-git tag v1.4.1 && git push origin v1.4.1
+git tag v1.5.0 && git push origin v1.5.0
 ```
 
 Signing secrets: `SIGNING_KEY` (base64 keystore), `KEY_STORE_PASSWORD`, `ALIAS`, `KEY_PASSWORD`. Optional Telegram secrets: `TG_BOT_TOKEN`, `TG_CHAT_ID`, `TG_CHAT_THREAD_ID`.

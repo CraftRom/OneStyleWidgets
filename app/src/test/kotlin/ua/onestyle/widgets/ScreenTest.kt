@@ -38,6 +38,7 @@ import java.time.LocalDateTime
 @Config(sdk = [31, 36], qualifiers = "uk-rUA-w411dp-h891dp-420dpi")
 class ScreenTest {
     @Before fun setUp() {
+        noUpdates()
         setTime(LocalDateTime.of(2026, 12, 30, 15, 42))
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         WeatherStore(app).run {

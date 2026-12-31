@@ -54,7 +54,9 @@ class Form(private val activity: AppCompatActivity) {
 
     fun title(text: String) = text(text, M.attr.textAppearanceHeadlineSmall).apply { setPadding(0, dp(12), 0, dp(4)) }
 
-    fun section(title: Int) = text(activity.getString(title), M.attr.textAppearanceTitleSmall, androidx.appcompat.R.attr.colorPrimary)
+    fun section(title: Int) = section(activity.getString(title))
+
+    fun section(title: String) = text(title, M.attr.textAppearanceTitleSmall, androidx.appcompat.R.attr.colorPrimary)
         .apply { setPadding(0, dp(24), 0, dp(4)); ViewCompat.setAccessibilityHeading(this, true) }
 
     fun text(text: String, appearance: Int = M.attr.textAppearanceBodyMedium, color: Int = M.attr.colorOnSurface): TextView =
@@ -101,9 +103,11 @@ class Form(private val activity: AppCompatActivity) {
         return s
     }
 
-    fun button(title: Int, tonal: Boolean = true, onClick: () -> Unit) {
+    fun button(title: Int, tonal: Boolean = true, onClick: () -> Unit) = button(activity.getString(title), tonal, onClick)
+
+    fun button(title: String, tonal: Boolean = true, onClick: () -> Unit) {
         val style = if (tonal) M.attr.materialButtonTonalStyle else M.attr.materialButtonOutlinedStyle
-        box.addView(MaterialButton(activity, null, style).apply { setText(title); setOnClickListener { onClick() } },
+        box.addView(MaterialButton(activity, null, style).apply { text = title; setOnClickListener { onClick() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
     }
 

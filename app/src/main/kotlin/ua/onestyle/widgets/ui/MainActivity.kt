@@ -11,9 +11,13 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import ua.onestyle.widgets.R
 import ua.onestyle.widgets.data.Kind
 import ua.onestyle.widgets.data.WidgetConfigStore
+import ua.onestyle.widgets.update.Updater
 import ua.onestyle.widgets.weather.WeatherScheduler
 import ua.onestyle.widgets.weather.WeatherStore
 import ua.onestyle.widgets.widget.WidgetUpdater
@@ -22,12 +26,16 @@ import ua.onestyle.widgets.widget.WidgetUpdater
 class MainActivity : AppCompatActivity() {
     private lateinit var form: Form
     private lateinit var weather: WeatherSettings
+    private lateinit var updater: Updater
+    private var offered: String? = null
+    private var watch: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         form = Form(this)
         weather = WeatherSettings(this, form) {}
         form.show()
+        updater = Updater.get(this)
     }
 
     /** Перелік віджетів міг змінитися, поки екран був у фоні. */
@@ -36,8 +44,19 @@ class MainActivity : AppCompatActivity() {
         WidgetUpdater.updateAll(this)
         // Оболонка могла скасувати фонову роботу: відкритий застосунок — гарантована нагода все відновити
         if (WidgetUpdater.hasWeather(this)) { WeatherScheduler.schedule(this); WeatherScheduler.catchUp(this) }
+        updater.checkIfDue()
+        build()
+        // Перевірка може закінчитися вже на відкритому екрані
+        watch = lifecycleScope.launch { updater.state.collect { if (updater.newer(it).firstOrNull()?.version != offered) build() } }
+    }
+
+    override fun onStop() { watch?.cancel(); super.onStop() }
+
+    private fun build() {
         form.clear()
         form.title(getString(R.string.app_name))
+        offered = updater.newer().firstOrNull()?.version
+        offered?.let { v -> form.row(getString(R.string.update_available, v), { getString(R.string.update_open) }, ::openUpdates) }
 
         val widgets = Kind.entries.flatMap { k -> WidgetUpdater.ids(this, k).map { k to it } }
         if (widgets.isNotEmpty()) {
@@ -59,8 +78,11 @@ class MainActivity : AppCompatActivity() {
         form.text(getString(oem.hint))
         if (oem.screens.isNotEmpty()) form.button(R.string.oem_button) { openFirst(oem.screens.map { Intent().setComponent(it) }) }
         form.button(R.string.oem_details, tonal = oem.screens.isEmpty()) { openFirst(emptyList()) }
+        form.row(R.string.updates, { getString(R.string.update_version, updater.version) }, ::openUpdates)
         form.liveText { getString(R.string.source, WeatherStore(this).source) }
     }
+
+    private fun openUpdates() = startActivity(Intent(this, UpdateActivity::class.java))
 
     private fun pin(kind: Kind) {
         val m = AppWidgetManager.getInstance(this)

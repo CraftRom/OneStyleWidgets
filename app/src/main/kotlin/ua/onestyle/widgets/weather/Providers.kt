@@ -22,11 +22,14 @@ object Http {
     internal var transport: (String) -> String = ::download
     fun get(url: String) = transport(url)
 
+    fun open(url: String) = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
+        connectTimeout = 15_000
+        readTimeout = 15_000
+        setRequestProperty("User-Agent", USER_AGENT)
+    }
+
     private fun download(url: String): String {
-        val c = URI(url).toURL().openConnection() as HttpURLConnection
-        c.connectTimeout = 15_000
-        c.readTimeout = 15_000
-        c.setRequestProperty("User-Agent", USER_AGENT)
+        val c = open(url)
         try {
             if (c.responseCode !in 200..299) throw HttpException(c.responseCode)
             return c.inputStream.bufferedReader().use { it.readText() }
