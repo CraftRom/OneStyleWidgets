@@ -6,6 +6,9 @@
   <string name="desc_clock">День тижня, час і дата</string>
   <string name="desc_weather">Температура, опис погоди й дата</string>
   <string name="desc_wclock">Дата, погода й час</string>
+  <string name="preview_day">Середа</string>
+  <string name="preview_day_month">30 грудня</string>
+  <string name="preview_date">Середа, 30 грудня</string>
   <string name="preview_weather">Сонячно</string>
   <string name="config_title">Налаштування віджета</string>
   <string name="sec_look">Вигляд</string>

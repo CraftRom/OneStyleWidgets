@@ -9,6 +9,9 @@
   <string name="desc_clock">Weekday, time and date</string>
   <string name="desc_weather">Temperature, conditions and date</string>
   <string name="desc_wclock">Date, weather and time</string>
+  <string name="preview_day">Wednesday</string>
+  <string name="preview_day_month">December 30</string>
+  <string name="preview_date">Wednesday, December 30</string>
   <string name="preview_weather">Sunny</string>
   <string name="config_title">Widget settings</string>
   <string name="sec_look">Look</string>
