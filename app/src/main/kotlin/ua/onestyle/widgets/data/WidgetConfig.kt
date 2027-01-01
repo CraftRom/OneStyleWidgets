@@ -104,7 +104,9 @@ class WidgetConfigStore(context: Context) {
         )
     }
 
-    fun save(id: Int, c: WidgetConfig) = prefs.edit {
+    fun save(id: Int, c: WidgetConfig) = prefs.edit { write(id, c) }
+
+    private fun SharedPreferences.Editor.write(id: Int, c: WidgetConfig) {
         putString("$id.style", c.style.name)
         putString("$id.theme", c.theme.name)
         putString("$id.scale", c.scale.name)
@@ -114,7 +116,7 @@ class WidgetConfigStore(context: Context) {
         putBoolean("$id.place", c.showPlace)
         putBoolean("$id.updated", c.showUpdated)
         putBoolean("$id.simple", c.simple)
-        c.actions.forEach { (z, a) -> putString("$id.tap.$z", a) }
+        Zone.entries.forEach { z -> putString("$id.tap.$z", c.actions[z]) }
     }
 
     /** Що саме намальовано на віджеті, див. WidgetRenderer.state. */
@@ -125,9 +127,13 @@ class WidgetConfigStore(context: Context) {
 
     /** Після відновлення з резервної копії лаунчер видає віджетам нові id. */
     fun remap(oldIds: IntArray, newIds: IntArray) {
+        if (oldIds.size != newIds.size) return
         val saved = oldIds.map(::load)
-        oldIds.forEach(::delete)
-        newIds.forEachIndexed { i, id -> save(id, saved[i]) }
+        val affected = (oldIds + newIds).toSet()
+        prefs.edit {
+            prefs.all.keys.filter { it.substringBefore('.').toIntOrNull() in affected }.forEach(::remove)
+            newIds.forEachIndexed { i, id -> write(id, saved[i]) }
+        }
     }
 
     private inline fun <reified T : Enum<T>> enum(id: Int, key: String, default: T): T =

@@ -156,6 +156,38 @@ class WeatherTest {
         assertNull(store.weather)
     }
 
+    @Test fun obsoleteWeatherDoesNotReplaceDataOrErrors() {
+        val real = Http.transport
+        try {
+            store.place = kyiv
+            store.save(sample)
+            Http.transport = {
+                store.provider = Provider.MET_NORWAY
+                """{"current":{"temperature_2m":7.0,"weather_code":3}}"""
+            }
+            assertEquals(Result.success(), worker(WeatherWorker.FORCE))
+            assertEquals(sample, store.weather)
+
+            store.provider = Provider.OPEN_WEATHER
+            store.setApiKey(Provider.OPEN_WEATHER, "old")
+            Http.transport = {
+                store.setApiKey(Provider.OPEN_WEATHER, "new")
+                throw HttpException(401)
+            }
+            assertEquals(Result.success(), worker(WeatherWorker.FORCE))
+            assertNull(store.error)
+            assertEquals(sample, store.weather)
+
+            Http.transport = {
+                store.place = Place("Львів", 49.84, 24.03)
+                throw HttpException(503)
+            }
+            assertEquals(Result.success(), worker(WeatherWorker.FORCE))
+            assertNull(store.error)
+            assertNull(store.weather)
+        } finally { Http.transport = real }
+    }
+
     @Test fun workerErrorsKeepCache() {
         fun run() = runBlocking { TestListenableWorkerBuilder<WeatherWorker>(app).build().doWork() }
         assertEquals(Result.failure(), run()); assertEquals(WeatherError.NO_PLACE, store.error)

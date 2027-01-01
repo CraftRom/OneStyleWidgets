@@ -45,13 +45,15 @@ class WeatherWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!forced && WeatherScheduler.isFresh(applicationContext)) return finish(store, null, Result.success())
         val place = store.place ?: return finish(store, WeatherError.NO_PLACE, Result.failure())
         val provider = store.provider
-        return try {
-            val (w, error) = withContext(Dispatchers.IO) { fetch(provider, place, store.apiKey(provider)) }
-            // Поки йшов запит, користувач міг вибрати інше місто: тоді ця відповідь уже не потрібна
-            if (store.place == place) store.save(w)
-            finish(store, error, Result.success())
+        val key = store.apiKey(provider)
+        fun obsolete() = store.place != place || store.provider != provider || store.apiKey(provider) != key
+
+        // Помилки відображення не є мережевими й не мають запускати повторне завантаження.
+        val (weather, error) = try {
+            withContext(Dispatchers.IO) { fetch(provider, place, key) }
         } catch (e: HttpException) {
-            when {
+            if (obsolete()) return Result.success()
+            return when {
                 provider.rejectsKey(e.code) -> finish(store, WeatherError.BAD_KEY, Result.failure())
                 e.code == 429 -> finish(store, WeatherError.LIMIT, Result.failure())     // повторимо за розкладом, а не одразу
                 e.code == 401 || e.code == 403 -> finish(store, WeatherError.NETWORK, Result.failure())
@@ -60,8 +62,11 @@ class WeatherWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {                         // мережа, TLS або несподіваний формат відповіді
-            retry(store, e)
+            return if (obsolete()) Result.success() else retry(store, e)
         }
+        if (obsolete()) return Result.success()
+        store.save(weather)
+        return finish(store, error, Result.success())
     }
 
     /**
@@ -71,10 +76,20 @@ class WeatherWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     private fun fetch(provider: Provider, place: Place, key: String): Pair<Weather, WeatherError?> = try {
         if (provider.needsKey && key.isEmpty()) throw HttpException(401)
         provider.fetch(place, key).copy(source = provider.title) to null
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.w("WeatherWorker", "${provider.title}: ${(e as? HttpException)?.message ?: e.javaClass.simpleName}; пробуємо запасні")
         val w = listOf(Provider.OPEN_METEO, Provider.MET_NORWAY).filter { it != provider }
-            .firstNotNullOfOrNull { spare -> runCatching { spare.fetch(place, "").copy(source = spare.title) }.getOrNull() } ?: throw e
+            .firstNotNullOfOrNull { spare ->
+                try {
+                    spare.fetch(place, "").copy(source = spare.title)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: throw e
         w to WeatherError.BAD_KEY.takeIf { e is HttpException && provider.rejectsKey(e.code) }
     }
 

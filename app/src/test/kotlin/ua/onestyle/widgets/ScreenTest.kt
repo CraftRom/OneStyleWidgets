@@ -80,6 +80,21 @@ class ScreenTest {
 
     @Test fun configWithoutWidgetCloses() = assertTrue(Robolectric.buildActivity(ConfigActivity::class.java).setup().get().isFinishing)
 
+    @Test fun resetActionsAndRestoreOverExistingWidget() {
+        val store = WidgetConfigStore(app)
+        val custom = WidgetConfig(actions = mapOf(Zone.DATE to Action.NONE))
+        store.save(1, custom)
+        store.save(1, WidgetConfig())
+        assertEquals(Zone.DATE.default, store.load(1).action(Zone.DATE))
+        store.save(2, custom)
+        store.setDrawn(2, "old")
+        store.remap(intArrayOf(2), intArrayOf(3, 4))
+        assertEquals(custom, store.load(2))
+        store.remap(intArrayOf(1), intArrayOf(2))
+        assertEquals(WidgetConfig(), store.load(2))
+        assertEquals(null, store.drawn(2))
+    }
+
     @Test fun storeRoundTripAndRemap() {
         val s = WidgetConfigStore(app)
         val c = WidgetConfig(Style.OUTLINE, Theme.DYNAMIC, ua.onestyle.widgets.data.Scale.FILL, false, Hours.H12, true, true, true, true, mapOf(Zone.DATE to Action.APP + "x.y"))

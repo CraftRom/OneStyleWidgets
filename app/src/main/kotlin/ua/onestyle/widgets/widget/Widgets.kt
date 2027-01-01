@@ -38,7 +38,7 @@ abstract class BaseWidget(private val kind: Kind) : AppWidgetProvider() {
 
     override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) {
         WidgetConfigStore(context).remap(oldIds, newIds)
-        WidgetUpdater.update(context, kind, newIds)
+        // AppWidgetProvider одразу після onRestored викликає onUpdate з новими id.
     }
 
     /** Останній віджет цього типу прибрано: без погодних віджетів ні мережа, ні будильник не потрібні. */
@@ -72,12 +72,16 @@ object WidgetUpdater {
      * OPTION_APPWIDGET_SIZES; тоді портрет — це мінімальна ширина й максимальна висота, альбом — навпаки.
      */
     fun sizes(options: Bundle): List<SizeF> {
-        val list = if (Build.VERSION.SDK_INT >= 33) options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
-            else @Suppress("DEPRECATION") options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-        val old = listOf(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH to AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+        val list: List<*>? = if (Build.VERSION.SDK_INT >= 33) options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+            else @Suppress("DEPRECATION") options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+        // Деякі лаунчери передають нульові розміри, доки сітка ще не готова.
+        fun usable(size: SizeF) = size.width >= 20 && size.height >= 20
+        val exact = list.orEmpty().filterIsInstance<SizeF>().filter(::usable).distinct()
+        if (exact.isNotEmpty()) return exact
+        return listOf(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH to AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
             AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH to AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
             .map { (w, h) -> SizeF(options.getInt(w).toFloat(), options.getInt(h).toFloat()) }
-        return list.orEmpty().ifEmpty { old }.filter { it.width >= 20 && it.height >= 20 }.distinct()
+            .filter(::usable).distinct()
     }
 
     fun updateAll(context: Context, force: Boolean = true) = Kind.entries.forEach { update(context, it, ids(context, it), force) }

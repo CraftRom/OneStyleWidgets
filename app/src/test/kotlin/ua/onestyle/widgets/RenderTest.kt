@@ -458,10 +458,19 @@ class RenderTest {
         assertTrue(bad.distinct().joinToString("\n"), bad.isEmpty())
     }
 
+    @Test fun simpleModeWithoutLauncherSizes() {
+        val v = WidgetRenderer(app, view()).render(Kind.CLOCK, 1, WidgetConfig(simple = true))
+        val pick = RemoteViews::class.java.getDeclaredMethod("getRemoteViewsToApply", android.content.Context::class.java, SizeF::class.java)
+        pick.isAccessible = true
+        assertTrue(pick.invoke(v, app, SizeF(340f, 170f)) === v)
+    }
+
     @Test fun reportedSizes() {
         val b = android.os.Bundle().apply { putInt("appWidgetMinWidth", 180); putInt("appWidgetMaxWidth", 400); putInt("appWidgetMinHeight", 60); putInt("appWidgetMaxHeight", 150) }
         assertEquals(listOf(SizeF(180f, 150f), SizeF(400f, 60f)), ua.onestyle.widgets.widget.WidgetUpdater.sizes(b))
-        b.putParcelableArrayList("appWidgetSizes", arrayListOf(SizeF(200f, 100f)))
+        b.putParcelableArrayList("appWidgetSizes", arrayListOf(SizeF(0f, 0f)))
+        assertEquals(listOf(SizeF(180f, 150f), SizeF(400f, 60f)), ua.onestyle.widgets.widget.WidgetUpdater.sizes(b))
+        b.putParcelableArrayList("appWidgetSizes", arrayListOf(SizeF(0f, 0f), SizeF(200f, 100f), SizeF(200f, 100f)))
         assertEquals(listOf(SizeF(200f, 100f)), ua.onestyle.widgets.widget.WidgetUpdater.sizes(b))
         assertTrue(ua.onestyle.widgets.widget.WidgetUpdater.sizes(android.os.Bundle()).isEmpty())
     }

@@ -89,25 +89,36 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
      * [exact] — розміри, які він повідомив: під них малюємо точно. Сітка [GRID] — на випадок, якщо
      * оболонка розміру не повідомляє або віджет щойно розтягнули, а ми ще не перемалювали.
      */
-    fun render(kind: Kind, id: Int, config: WidgetConfig, exact: List<SizeF> = emptyList()): RemoteViews =
-        if (config.simple && exact.isNotEmpty()) render(kind, id, config, simpleSize(exact)) else RemoteViews((exact.take(MAX_VARIANTS - GRID.size) + GRID).distinct().associateWith { render(kind, id, config, it) })
+    fun render(kind: Kind, id: Int, config: WidgetConfig, exact: List<SizeF> = emptyList()): RemoteViews {
+        val actions = actions(kind, id, config)
+        if (config.simple) return variant(kind, config, simpleSize(exact.ifEmpty { listOf(GRID.first()) }), actions)
+        val sizes = (exact.take(MAX_VARIANTS - GRID.size) + GRID).distinct()
+        return RemoteViews(sizes.associateWith { variant(kind, config, it, actions) })
+    }
+
+    // Пошук застосунків і створення PendingIntent виконуються один раз на зону для всіх розмірів.
+    private fun actions(kind: Kind, id: Int, config: WidgetConfig) =
+        kind.zones.associateWith { TapActions.pendingIntent(context, id, it, config.action(it)) }
 
     /** У режимі сумісності варіант один — під теперішню орієнтацію екрана. */
     private fun simpleSize(sizes: List<SizeF>) = if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) sizes.maxBy { it.width } else sizes.minBy { it.width }
 
     /** Віджет під один конкретний розмір, dp. */
-    fun render(kind: Kind, id: Int, settings: WidgetConfig, size: SizeF): RemoteViews {
+    fun render(kind: Kind, id: Int, settings: WidgetConfig, size: SizeF): RemoteViews =
+        variant(kind, settings, size, actions(kind, id, settings))
+
+    private fun variant(kind: Kind, settings: WidgetConfig, size: SizeF, actions: Map<Zone, PendingIntent>): RemoteViews {
         // Контур увесь складається з накладок, тож у режимі сумісності замість нього — найближчий за кольором стиль
         val config = if (settings.simple) settings.copy(redOne = settings.redOne && kind == Kind.WEATHER, style = if (settings.style == Style.OUTLINE) Style.YELLOW else settings.style) else settings
         val fit = fitter.fit(kind, config, size)
         val v = RemoteViews(context.packageName, layout(kind, config))
         sizes(v, kind, config, fit)
         val main = colors(v, kind, config)
-        dates(v, kind, id, config, fit, size)
-        if (outlined(kind, config)) outlineTime(v, config, fit.look, TapActions.pendingIntent(context, id, Zone.CLOCK, config.action(Zone.CLOCK)))
+        dates(v, kind, config, fit, size, actions.getValue(Zone.DATE))
+        if (outlined(kind, config)) outlineTime(v, config, fit.look, actions.getValue(Zone.CLOCK))
         else if (kind != Kind.WEATHER) hours(v, config, fit.look, main)
         if (kind != Kind.CLOCK) weather(v, kind, config, fit)
-        taps(v, kind, id, config)
+        taps(v, kind, config, actions)
         return v
     }
 
@@ -208,8 +219,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
 
     // --- Час і дата: TextClock живе в лаунчері й не потребує ані будильників, ані служби --------
 
-    private fun dates(v: RemoteViews, kind: Kind, id: Int, config: WidgetConfig, fit: Fit, size: SizeF) {
-        val tap = TapActions.pendingIntent(context, id, Zone.DATE, config.action(Zone.DATE))
+    private fun dates(v: RemoteViews, kind: Kind, config: WidgetConfig, fit: Fit, size: SizeF, tap: PendingIntent) {
         val marks = if (config.style == Style.CLASSIC || config.simple) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
         val pattern = fitter.datePattern(kind, config.style, fit.form)
         val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(launcher, pattern, locale) }
@@ -381,9 +391,8 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
 
     // --- Натискання ----------------------------------------------------------------------------
 
-    private fun taps(v: RemoteViews, kind: Kind, id: Int, config: WidgetConfig) {
-        for (zone in kind.zones) {
-            val intent = TapActions.pendingIntent(context, id, zone, config.action(zone))
+    private fun taps(v: RemoteViews, kind: Kind, config: WidgetConfig, actions: Map<Zone, PendingIntent>) {
+        for ((zone, intent) in actions) {
             val views = when (zone) {
                 Zone.CLOCK -> if (outlined(kind, config)) emptyList() else listOf(R.id.clock_group)
                 Zone.DATE -> if (kind == Kind.CLOCK) listOf(R.id.day_text, R.id.date_text) else listOf(R.id.date_text)
