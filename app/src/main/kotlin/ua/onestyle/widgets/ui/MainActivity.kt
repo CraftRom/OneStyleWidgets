@@ -9,9 +9,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import ua.onestyle.widgets.R
@@ -88,8 +88,28 @@ class MainActivity : AppCompatActivity() {
 
     private fun pin(kind: Kind) {
         val m = AppWidgetManager.getInstance(this)
-        if (!m.isRequestPinAppWidgetSupported || !m.requestPinAppWidget(WidgetUpdater.component(this, kind), null, null))
-            Toast.makeText(this, R.string.no_pin, Toast.LENGTH_LONG).show()
+        val before = WidgetUpdater.ids(this, kind).size
+        if (!m.isRequestPinAppWidgetSupported || !requestPin(m, WidgetUpdater.component(this, kind))) return pinHelp()
+        // Лаунчери Xiaomi, vivo, OPPO, Huawei й Honor відповідають «гаразд», але без свого дозволу вікна не показують.
+        // Вікно забрало б фокус, а доданий без запиту віджет — з'явився б у переліку
+        window.decorView.postDelayed({ if (hasWindowFocus() && WidgetUpdater.ids(this, kind).size == before) pinHelp() }, PIN_WAIT)
+    }
+
+    /** Що робити, якщо лаунчер не запропонував додати віджет. */
+    private fun pinHelp() {
+        if (isFinishing) return
+        MaterialAlertDialogBuilder(this).setTitle(R.string.pin_title)
+            .setMessage(getString(if (Oem.current.pinNeedsPermission) R.string.pin_permission else R.string.pin_manual))
+            .apply { if (Oem.current.pinNeedsPermission) setPositiveButton(R.string.pin_open) { _, _ -> openFirst(Oem.permissions(packageName)) } }
+            .setNegativeButton(if (Oem.current.pinNeedsPermission) R.string.cancel else R.string.done, null).show()
+    }
+
+    internal companion object {
+        /** Скільки чекати на вікно лаунчера, мс. */
+        private const val PIN_WAIT = 2_000L
+
+        /** Підміняють лише тести: Robolectric додає віджет одразу. */
+        var requestPin: (AppWidgetManager, ComponentName) -> Boolean = { m, widget -> m.requestPinAppWidget(widget, null, null) }
     }
 
     /** Закриті екрани оболонок між версіями зникають, тому завжди є запасний — «Відомості про застосунок». */
@@ -115,7 +135,16 @@ enum class Oem(private val brands: List<String>, val hint: Int, vararg screens: 
 
     val screens = screens.map { (pkg, cls) -> ComponentName(pkg, cls) }
 
+    /** Додавати віджети із застосунку ці оболонки дозволяють окремо: «Ярлики на головному екрані». */
+    val pinNeedsPermission get() = this in listOf(XIAOMI, OPPO, VIVO, HUAWEI)
+
     companion object {
+        /** Сторінки дозволів застосунку; якщо жодної немає, відкриється «Відомості про застосунок». */
+        fun permissions(pkg: String) = listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg),
+            Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity").putExtra("packagename", pkg),
+        ).filterIndexed { i, _ -> i == listOf(XIAOMI, VIVO).indexOf(current) }
+
         val current: Oem get() = entries.firstOrNull { o -> o.brands.any { it == Build.BRAND.lowercase() || it == Build.MANUFACTURER.lowercase() } } ?: OTHER
     }
 }

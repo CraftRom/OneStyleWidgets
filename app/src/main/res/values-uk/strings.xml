@@ -76,7 +76,10 @@
   <string name="net_error">Сервер не відповів</string>
   <string name="nothing_found">Нічого не знайдено</string>
   <string name="location_failed">Не вдалося визначити місце. Знайдіть місто за назвою</string>
-  <string name="no_pin">Додайте віджет через список віджетів лаунчера</string>
+  <string name="pin_title">Лаунчер не запропонував додати віджет</string>
+  <string name="pin_permission">Дозвольте застосунку «Ярлики на головному екрані» та спробуйте ще раз.\n\nАбо додайте вручну: затисніть порожнє місце на головному екрані, відкрийте «Віджети» й знайдіть OneStyle Widgets. На деяких телефонах він у розділі «Віджети Android».</string>
+  <string name="pin_manual">Додайте вручну: затисніть порожнє місце на головному екрані, відкрийте «Віджети» й знайдіть OneStyle Widgets.</string>
+  <string name="pin_open">Дозволи</string>
   <string name="done">Готово</string>
   <string name="cancel">Скасувати</string>
   <string name="save">Зберегти</string>

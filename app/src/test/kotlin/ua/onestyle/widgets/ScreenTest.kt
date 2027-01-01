@@ -89,6 +89,32 @@ class ScreenTest {
         assertEquals(c, s.load(2)); assertEquals(WidgetConfig(), s.load(3)); assertEquals(WidgetConfig(), s.load(1))
     }
 
+    /** Лаунчер каже «гаразд», але вікна не показує: пояснюємо, що робити. Якщо вікно з'явилося або віджет додано — мовчимо. */
+    @Test fun silentPinRefusal() {
+        val m = shadowOf(AppWidgetManager.getInstance(app)).apply { setRequestPinAppWidgetSupported(true) }
+        val real = MainActivity.requestPin; MainActivity.requestPin = { _, _ -> true }
+        fun ask(brand: String, added: Boolean = false): AlertDialog? {
+            org.robolectric.shadows.ShadowBuild.setBrand(brand); org.robolectric.shadows.ShadowBuild.setManufacturer(brand); ShadowDialog.reset()
+            val a = Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true).get()
+            a.find(R.string.w_clock).performClick()
+            if (added) addWidget(Kind.CLOCK, 77)
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+            return ShadowDialog.getLatestDialog() as AlertDialog?
+        }
+        for ((brand, action) in listOf("vivo" to null, "Xiaomi" to "miui.intent.action.APP_PERM_EDITOR")) {
+            val d = ask(brand)!!
+            assertTrue(d.findViewById<TextView>(android.R.id.message)!!.text.contains("Ярлики на головному екрані"))
+            d.getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle()
+            val opened = shadowOf(app as android.app.Application).nextStartedActivity
+            if (action != null) { assertEquals(action, opened.action); assertEquals(app.packageName, opened.getStringExtra("extra_pkgname")) }
+            else assertEquals("com.vivo.permissionmanager", opened.component!!.packageName)
+        }
+        assertTrue(!ask("google")!!.findViewById<TextView>(android.R.id.message)!!.text.contains("Ярлики"))
+        m.setRequestPinAppWidgetSupported(false); assertTrue(ask("google") != null); m.setRequestPinAppWidgetSupported(true)
+        assertEquals(null, ask("google", added = true))
+        MainActivity.requestPin = real
+    }
+
     /** Пошук → список однойменних → перевірка → вибір. */
     @Test fun choosingPlace() {
         val real = Http.transport

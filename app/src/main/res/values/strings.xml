@@ -79,7 +79,10 @@
   <string name="net_error">Could not reach the server</string>
   <string name="nothing_found">Nothing found</string>
   <string name="location_failed">Could not get your location. Search for the city instead</string>
-  <string name="no_pin">Add the widget from your launcher’s widget list</string>
+  <string name="pin_title">The launcher did not offer to add the widget</string>
+  <string name="pin_permission">Allow this app to add “Home screen shortcuts” and try again.\n\nOr add it yourself: long-press an empty spot on the home screen, open Widgets and find OneStyle Widgets. On some phones it is under “Android widgets”.</string>
+  <string name="pin_manual">Add it yourself: long-press an empty spot on the home screen, open Widgets and find OneStyle Widgets.</string>
+  <string name="pin_open">Permissions</string>
   <string name="done">Done</string>
   <string name="cancel">Cancel</string>
   <string name="save">Save</string>
