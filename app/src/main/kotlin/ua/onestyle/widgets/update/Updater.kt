@@ -118,11 +118,21 @@ class Updater internal constructor(
     /** [quiet] — без повідомлення про помилку: про цю перевірку ніхто не просив. */
     fun check(quiet: Boolean = false) = start(UpdateStep.CHECKING, UpdateProblem.SERVER, quiet) {
         val json = Http.get(api)
+        currentCoroutineContext().ensureActive()
         val releases = Release.parse(json, downloads)
         val now = System.currentTimeMillis()
-        runCatching { folder.mkdirs(); saved.writeText(json) }
-        prefs.edit { putLong("checked", now) }
-        report { it.copy(releases = releases, checkedAt = now, step = UpdateStep.NONE) }
+        val temp = File(folder, "releases.json.tmp")
+        val ready = runCatching { folder.mkdirs(); temp.writeText(json) }.isSuccess
+        try {
+            val context = currentCoroutineContext()
+            synchronized(this) {
+                context.ensureActive()
+                if (ready && temp.renameTo(saved)) prefs.edit { putLong("checked", now) }
+                _state.update { it.copy(releases = releases, checkedAt = now, step = UpdateStep.NONE) }
+            }
+        } finally {
+            temp.delete()
+        }
     }
 
     fun canInstall() = app.packageManager.canRequestPackageInstalls()

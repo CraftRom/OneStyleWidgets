@@ -1,11 +1,13 @@
 package ua.onestyle.widgets.weather
 
+import org.json.JSONException
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -59,7 +61,7 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
 
         override fun parse(bodies: List<String>, zone: ZoneId): Weather {
             val o = JSONObject(bodies[0])
-            val days = bodies.getOrNull(1)?.let { JSONObject(it).optJSONArray("forecastDays")?.objects() }.orEmpty()
+            val days = forecastRows(bodies, "forecastDays")
             return Weather(
                 temperature = o.degrees("temperature") ?: throw IOException("Немає температури"),
                 condition = google(o.type()),
@@ -71,7 +73,8 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
                     val date = d.optJSONObject("displayDate") ?: return@mapNotNull null
                     // Увечері денної частини сьогоднішнього дня може вже не бути
                     val type = listOf("daytimeForecast", "nighttimeForecast").firstNotNullOfOrNull { d.optJSONObject(it)?.type()?.ifEmpty { null } }
-                    DayForecast(LocalDate.of(date.getInt("year"), date.getInt("month"), date.getInt("day")), google(type.orEmpty()),
+                    val day = optionalRow { LocalDate.of(date.getInt("year"), date.getInt("month"), date.getInt("day")) } ?: return@mapNotNull null
+                    DayForecast(day, google(type.orEmpty()),
                         d.degrees("minTemperature") ?: return@mapNotNull null, d.degrees("maxTemperature") ?: return@mapNotNull null)
                 },
             )
@@ -88,7 +91,7 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
             val o = JSONObject(bodies[0])
             val c = o.getJSONObject("current")
             val d = o.optJSONObject("daily")
-            val dates = d?.getJSONArray("time") ?: JSONArray()
+            val dates = d?.optJSONArray("time") ?: JSONArray()
             return Weather(
                 temperature = c.getDouble("temperature_2m"),
                 condition = wmo(c.getInt("weather_code")),
@@ -96,9 +99,11 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
                 feelsLike = c.number("apparent_temperature"),
                 humidity = c.number("relative_humidity_2m")?.toInt(),
                 wind = c.number("wind_speed_10m"),
-                days = (0 until dates.length()).map { i ->
-                    DayForecast(LocalDate.parse(dates.getString(i)), wmo(d!!.getJSONArray("weather_code").getInt(i)),
-                        d.getJSONArray("temperature_2m_min").getDouble(i), d.getJSONArray("temperature_2m_max").getDouble(i))
+                days = if (d == null) emptyList() else (0 until dates.length()).mapNotNull { i ->
+                    optionalRow {
+                        DayForecast(LocalDate.parse(dates.getString(i)), wmo(d.getJSONArray("weather_code").getInt(i)),
+                            d.getJSONArray("temperature_2m_min").getDouble(i), d.getJSONArray("temperature_2m_max").getDouble(i))
+                    }
                 },
             )
         }
@@ -118,7 +123,10 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
             }
             // Відповідь може починатися з минулої години: беремо останній запис, що вже настав
             val now = Instant.now()
-            val first = series.lastOrNull { Instant.parse(it.getString("time")) <= now } ?: series.first()
+            val valid = series.mapNotNull { row ->
+                optionalRow { row to Sample(Instant.parse(row.getString("time")), row.details().getDouble("air_temperature"), metNo(row.symbol().orEmpty())) }
+            }.sortedBy { it.second.time }
+            val first = (valid.lastOrNull { it.second.time <= now } ?: valid.firstOrNull())?.first ?: throw IOException("Немає температури")
             val symbol = first.symbol().orEmpty()
             val d = first.details()
             return Weather(
@@ -127,7 +135,7 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
                 isDay = if (symbol.contains('_')) !symbol.endsWith("_night") else now.atZone(zone).hour in 6..20,
                 humidity = d.number("relative_humidity")?.toInt(),
                 wind = d.number("wind_speed"),
-                days = daily(series.map { Sample(Instant.parse(it.getString("time")), it.details().getDouble("air_temperature"), metNo(it.symbol().orEmpty())) }, zone),
+                days = daily(valid.map { it.second }, zone),
             )
         }
     },
@@ -145,7 +153,7 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
             val main = o.getJSONObject("main")
             val w = o.getJSONArray("weather").getJSONObject(0)
             val offset = ZoneOffset.ofTotalSeconds(o.optInt("timezone", 0))
-            val forecast = bodies.getOrNull(1)?.let { JSONObject(it).getJSONArray("list").objects() }.orEmpty()
+            val forecast = forecastRows(bodies, "list")
             return Weather(
                 temperature = main.getDouble("temp"),
                 condition = openWeather(w.getInt("id")),
@@ -153,8 +161,11 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
                 feelsLike = main.number("feels_like"),
                 humidity = main.number("humidity")?.toInt(),
                 wind = o.optJSONObject("wind")?.number("speed"),
-                days = daily(forecast.map {
-                    Sample(Instant.ofEpochSecond(it.getLong("dt")), it.getJSONObject("main").getDouble("temp"), openWeather(it.getJSONArray("weather").getJSONObject(0).getInt("id")))
+                days = daily(forecast.mapNotNull { row ->
+                    optionalRow {
+                        Sample(Instant.ofEpochSecond(row.getLong("dt")), row.getJSONObject("main").getDouble("temp"),
+                            openWeather(row.getJSONArray("weather").getJSONObject(0).getInt("id")))
+                    }
                 }, offset),
             )
         }
@@ -167,8 +178,19 @@ enum class Provider(val title: String, val needsKey: Boolean = false) {
     protected open fun extraUrl(p: Place, key: String): String? = null
     abstract fun parse(bodies: List<String>, zone: ZoneId): Weather
 
-    fun fetch(p: Place, key: String): Weather =
-        parse(listOfNotNull(url(p, key), extraUrl(p, key)).map(Http::get), ZoneId.systemDefault()).copy(time = System.currentTimeMillis())
+    fun fetch(p: Place, key: String): Weather {
+        val current = Http.get(url(p, key))
+        // Поточні умови залишаються придатними навіть за окремого ліміту на прогноз.
+        val forecast = extraUrl(p, key)?.let { try { Http.get(it) } catch (_: IOException) { null } }
+        val weather = parse(listOfNotNull(current, forecast), ZoneId.systemDefault())
+        if (!weather.temperature.isFinite()) throw IOException("Некоректна температура")
+        return weather.copy(
+            time = System.currentTimeMillis(),
+            feelsLike = weather.feelsLike?.takeIf { it.isFinite() },
+            wind = weather.wind?.takeIf { it.isFinite() },
+            days = weather.days.filter { it.min.isFinite() && it.max.isFinite() && it.min <= it.max },
+        )
+    }
 }
 
 /** Підпис, якого вимагають умови Google. */
@@ -183,8 +205,20 @@ private fun daily(samples: List<Sample>, zone: ZoneId): List<DayForecast> =
         DayForecast(date, noon.condition, s.minOf { it.temp }, s.maxOf { it.temp })
     }.sortedBy { it.date }.take(5)
 
-private fun JSONObject.number(key: String): Double? = optDouble(key).takeUnless { it.isNaN() }
-internal fun JSONArray.objects(): List<JSONObject> = List(length(), ::getJSONObject)
+private fun JSONObject.number(key: String): Double? = optDouble(key).takeIf { it.isFinite() }
+internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull(::optJSONObject)
+
+private fun forecastRows(bodies: List<String>, key: String) =
+    bodies.getOrNull(1)?.let { optionalRow { JSONObject(it).getJSONArray(key).objects() } }.orEmpty()
+
+/** Один пошкоджений запис не повинен приховувати решту прогнозу. */
+private inline fun <T> optionalRow(read: () -> T): T? = try {
+    read()
+} catch (_: JSONException) {
+    null
+} catch (_: DateTimeException) {
+    null
+}
 
 /** Коди WMO 4677. */
 internal fun wmo(code: Int): Condition = when (code) {

@@ -100,6 +100,32 @@ class WeatherTest {
             "CLEAR_WITH_SNOW_ALONG_THE_MOUNTAINS" to Condition.SNOW, "HAIL" to Condition.FREEZING, "TYPE_UNSPECIFIED" to Condition.CLOUDY)) assertEquals(type, c, google(type))
     }
 
+    @Test fun partialForecastKeepsCurrentAndValidDays() {
+        val w = Provider.OPEN_METEO.parse(listOf("""{"current":{"temperature_2m":7,"weather_code":3},
+            "daily":{"time":["bad","2026-12-30","2026-12-31"],"weather_code":[3,0,1],
+            "temperature_2m_min":[null,-2],"temperature_2m_max":[1,4,5]}}"""), ZoneOffset.UTC)
+        assertEquals(7.0, w.temperature, .001)
+        assertEquals(listOf(DayForecast(LocalDate.of(2026, 12, 30), Condition.CLEAR, -2.0, 4.0)), w.days)
+        val current = """{"main":{"temp":3.5},"weather":[{"id":800}]}"""
+        assertTrue(Provider.OPEN_WEATHER.parse(listOf(current, "<html>"), ZoneOffset.UTC).days.isEmpty())
+        val real = Http.transport
+        try {
+            Http.transport = { if ("forecast" in it) throw HttpException(429) else current }
+            val actual = Provider.OPEN_WEATHER.fetch(kyiv, "test")
+            assertEquals(3.5, actual.temperature, .001)
+            assertTrue(actual.days.isEmpty())
+        } finally { Http.transport = real }
+    }
+
+    @Test fun invalidLocationsDoNotHideValidMatches() {
+        val osm = PlaceSearch.parseOsm("""[null,{"addresstype":"town","name":"bad","lat":"NaN","lon":"0"},
+            {"addresstype":"city","name":"Kyiv","lat":"50.45","lon":"30.52"}]""")
+        val geo = PlaceSearch.parseOpenMeteo("""{"results":[{"name":"bad","longitude":20},
+            {"name":"bad","latitude":10,"longitude":181},{"name":"Kyiv","latitude":50.45,"longitude":30.52}]}""")
+        assertEquals(Place("Kyiv", 50.45, 30.52), osm.single().place)
+        assertEquals(osm.single().place, geo.single().place)
+    }
+
     @Test fun placeQueries() {
         assertEquals(listOf("mykolaiv", "mykolayiv"), PlaceSearch.latin("Миколаїв")); assertEquals("zhurivka", PlaceSearch.latin("Журівка").first())
         assertEquals(listOf("bila tserkva"), PlaceSearch.latin("Біла Церква")); assertTrue(PlaceSearch.latin("Lviv").isEmpty())
