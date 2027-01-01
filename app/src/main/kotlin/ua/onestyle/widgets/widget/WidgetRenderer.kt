@@ -4,7 +4,6 @@ import android.app.LocaleManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Build
 import android.os.LocaleList
 import android.provider.Settings
@@ -157,7 +156,11 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
                 pad(R.id.temperature, top = l.top); pad(R.id.weather_des, top = l.desTop); pad(R.id.slogan, bottom = Fitter.SLOGAN * fit.scale)
                 icon(l.main * Fitter.ICON, l.main * Fitter.ICON_GAP, 0f)
             }
-            Kind.WEATHER_CLOCK -> { text(l.des, R.id.weather_des); icon(l.des * 1.05f, 0f, l.des * .25f) }
+            Kind.WEATHER_CLOCK -> {
+                text(l.des, R.id.weather_des)
+                pad(R.id.weather, top = l.desTop)
+                icon(l.des * 1.05f, 0f, l.des * .25f)
+            }
         }
     }
 
@@ -299,7 +302,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         // Лаунчер накладає оновлення на вже намальований віджет, тож попередню накладку прибираємо завжди
         v.removeAllViews(R.id.hour_digits)
         val painted = config.redOne && !config.style.ownColors &&
-            redDigit.apply(v, look.main, look.spacing, config.hours, zero12 = classic, main)
+            redDigit.apply(v, look.main, look.spacing, config.hours, classic, main)
         if (painted) v.setColor(R.id.clock_hour, "setTextColor", R.color.w_shadow_only)
     }
 
@@ -347,7 +350,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
             v.setTextViewText(R.id.slogan2, slogan2)
             if (w == null) return
             val t = data.units.temperature(w.temperature).toString()
-            v.setTextViewText(R.id.temp, if (config.redOne) redFirst(t) else t)
+            v.setTextViewText(R.id.temp, if (config.redOne) redFirst(t, context.getColor(if (config.style == Style.CLASSIC) R.color.w_red_classic else R.color.w_red_one)) else t)
             v.setTextViewText(R.id.weather_des, fitText(describe(w, config, null), config, fit, iconInRow = false))
             v.setContentDescription(R.id.weather, "$t°, ${describe(w, config, null)}")
         } else {
@@ -435,9 +438,9 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         }
 
         /** Те саме правило, що й для годин: червона перша цифра. Відтінок — як у коді оригіналу. */
-        fun redFirst(s: String): CharSequence = SpannableString(s).apply {
+        fun redFirst(s: String, color: Int): CharSequence = SpannableString(s).apply {
             val i = s.indexOfFirst { it.isDigit() }
-            if (i >= 0) setSpan(ForegroundColorSpan(Color.RED), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (i >= 0) setSpan(ForegroundColorSpan(color), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 }

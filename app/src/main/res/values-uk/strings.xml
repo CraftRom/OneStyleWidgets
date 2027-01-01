@@ -10,6 +10,7 @@
   <string name="preview_day_month">30 грудня</string>
   <string name="preview_date">Середа, 30 грудня</string>
   <string name="preview_weather">Сонячно</string>
+  <string name="preview_weather_temp">Сонячно 18°</string>
   <string name="config_title">Налаштування віджета</string>
   <string name="sec_look">Вигляд</string>
   <string name="sec_weather">Погода (для всіх віджетів)</string>

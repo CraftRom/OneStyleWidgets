@@ -13,7 +13,8 @@
   <!-- Невидимий текст, від якого лишається тінь. Не 00: повністю прозорий текст система не малює взагалі -->
   <color name="w_shadow_only">#01FFFFFF</color>
   <!-- Спецстилі 3.0.25 -->
-  <color name="w_red_one">#FFD0103A</color>
+  <color name="w_red_one">#FFC41442</color>
+  <color name="w_red_classic">#FFEB0028</color>
   <color name="w_outline_fill">#FF1B1D22</color>
   <color name="w_outline_main">#FFFCEE0A</color>
   <color name="w_outline_second">#FF00F0FF</color>
