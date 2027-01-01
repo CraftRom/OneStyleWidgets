@@ -94,9 +94,21 @@ class Host {
     }
 }
 
+/** Написи, які справді видно: у межах віджета й не прозорі. */
+fun View.seen(w: Int = width): List<String> {
+    val out = mutableListOf<String>()
+    fun walk(v: View, x: Int, from: Int, to: Int) {
+        if (v.visibility != View.VISIBLE) return
+        val left = x + v.left; val a = maxOf(from, left); val b = minOf(to, left + v.width)
+        if (a >= b) return
+        if (v is android.view.ViewGroup) (0 until v.childCount).forEach { walk(v.getChildAt(it), left, a, b) }
+        else if (v is android.widget.TextView && android.graphics.Color.alpha(v.currentTextColor) > 0 && v.text.isNotEmpty()) out += v.text.toString()
+    }
+    walk(this, 0, 0, w); return out
+}
+
 /** Дата, яку видно на віджеті (після draw або redraw). */
-fun View.date(): String = listOf(R.id.date_text, R.id.month_one, R.id.month_two).mapNotNull { findViewById<android.widget.TextClock>(it) }
-    .filter { it.isShown && it.getGlobalVisibleRect(android.graphics.Rect()) }.joinToString(" + ") { it.text }
+fun View.date(): String = seen().filter { t -> t.any { it.isDigit() } && t.any { it.isLetter() } && "°" !in t }.joinToString(" + ")
 
 fun Bitmap.save(name: String) {
     val f = File(System.getProperty("shots")!!, "$name.png").apply { parentFile!!.mkdirs() }

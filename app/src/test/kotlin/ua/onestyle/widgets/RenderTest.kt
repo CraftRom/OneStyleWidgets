@@ -269,19 +269,62 @@ class RenderTest {
         host.density = 1f
     }
 
+    /** День тижня з великої літери в усіх мовах; опівночі назву міняє сам лаунчер, хай який у нього шрифт і щільність. */
+    @Test @Config(sdk = [36]) fun weekdayCapital() {
+        var day = java.time.LocalDate.of(2027, 1, 1)                 // тестовий годинник не йде назад
+        for (tag in "uk-UA ru-RU be-BY bg-BG pl-PL cs-CZ sk-SK hr-HR sr-RS fr-FR es-ES pt-BR it-IT ca-ES ro-RO hu-HU lt-LT lv-LV et-EE fi-FI sv-SE da-DK nb-NO nl-NL kk-KZ sl-SI el-GR en-US de-DE tr-TR".split(" ")) {
+            val locale = java.util.Locale.forLanguageTag(tag)
+            org.robolectric.RuntimeEnvironment.setQualifiers("+" + tag.replace("-", "-r")); java.util.Locale.setDefault(locale)
+            val host = Host(); host.hyperOs = tag.startsWith("u") || tag.startsWith("f"); host.density = if (host.hyperOs) .94f else 1f
+            // У фінській назва в даті коротша, ніж сама по собі: «Lauantai» і «Lauantaina»
+            val names = android.icu.text.DateFormatSymbols.getInstance(locale).run { listOf(0, 1).map { getWeekdays(it, 1) } }
+            for ((kind, style) in listOf(Kind.CLOCK to Style.V3, Kind.CLOCK to Style.OUTLINE, Kind.WEATHER to Style.V2, Kind.WEATHER_CLOCK to Style.V3)) {
+                setTimeOnly(day.atTime(23, 59, 30))
+                val v = host.inflate(WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style), SizeF(343f, 200f)), 900, 525)
+                for (i in 0..7) {
+                    host.redraw(v, 900, 525)
+                    val right = names.map { n -> n[day.dayOfWeek.value % 7 + 1].replaceFirstChar { it.titlecase(locale) } }
+                    val seen = v.seen(900).filter { t -> names.any { n -> n.any { it.isNotEmpty() && it.lowercase(locale) in t.lowercase(locale) } } }
+                    assertTrue("$tag $kind $style $day: $seen, має бути $right", seen.size == (if (style == Style.OUTLINE) 5 else 1) && seen.all { t -> right.any { it in t } })
+                    if (kind != Kind.CLOCK) assertTrue("$tag $day: $seen", seen.single().contains(Regex("\\b${day.dayOfMonth}\\b")))
+                    day = day.plusDays(1); setTimeOnly(day.atTime(23, 59, 30)); v.clocks().forEach { it.format24Hour = it.format24Hour }
+                }
+            }
+        }
+    }
+
+    /** Сім назв у кожному з 16 розмірів не повинні впертися в ліміт Binder (1 МБ на весь процес). */
+    @Test @Config(sdk = [36], qualifiers = UK) fun weekdayPackageSize() {
+        for (kind in Kind.entries) for (style in kind.styles) {
+            val p = android.os.Parcel.obtain()
+            WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style, showIcon = true), listOf(SizeF(343f, 200f), SizeF(700f, 300f), SizeF(200f, 340f), SizeF(410f, 260f))).writeToParcel(p, 0)
+            println("пакет $kind $style: ${p.dataSize()} байтів")
+            assertTrue("$kind $style ${p.dataSize()}", p.dataSize() < 300_000); p.recycle()
+        }
+    }
+
+    /** Зміна місяця на HyperOS разом із назвами днів: «Четвер, 31 грудня» → «Пʼятниця, 1 січня» без нашого процесу. */
+    @Test @Config(qualifiers = UK) fun weekdayAndMonthOnHyperOs() {
+        org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi"); host.hyperOs = true; host.density = .94f
+        setTimeOnly(LocalDateTime.of(2027, 12, 28, 12, 0))
+        val v = host.inflate(WidgetRenderer(app, view()).render(Kind.WEATHER_CLOCK, 1, WidgetConfig(), SizeF(343f, 200f)), 1000, 640)
+        val seen = (28..34).map { d -> setTimeOnly(java.time.LocalDate.of(2027, 12, 1).plusDays(d - 1L).atTime(12, 0)); host.redraw(v, 1000, 640); v.seen(1000).first { "," in it } }
+        assertEquals(listOf("Вівторок, 28 грудня", "Середа, 29 грудня", "Четвер, 30 грудня", "Пʼятниця, 31 грудня", "Субота, 1 січня", "Неділя, 2 січня", "Понеділок, 3 січня"), seen)
+    }
+
     /** HyperOS показує «31 грудень»: тоді місяць вписуємо самі; на звичайному Android формат не чіпаємо. */
     @Test @Config(qualifiers = UK) fun monthCase() {
         val real = ua.onestyle.widgets.widget.MonthName.shown
         fun format(kind: Kind) = host.inflate(WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(), BIG)).findViewById<android.widget.TextClock>(R.id.date_text).format24Hour
         try {
-            assertEquals("середа, 30 грудня", shownDate(Kind.WEATHER_CLOCK)); assertTrue("MMMM" in format(Kind.WEATHER_CLOCK))
+            assertEquals("Середа, 30 грудня", shownDate(Kind.WEATHER_CLOCK)); assertTrue("MMMM" in format(Kind.WEATHER_CLOCK))
             ua.onestyle.widgets.widget.MonthName.shown = { _, p -> android.text.format.DateFormat.format(p.replace('M', 'L'), ua.onestyle.widgets.widget.MonthName.now()).toString() }
-            assertEquals("середа, 30 грудня", shownDate(Kind.WEATHER_CLOCK)); assertEquals("30 грудня", shownDate(Kind.CLOCK))
+            assertEquals("Середа, 30 грудня", shownDate(Kind.WEATHER_CLOCK)); assertEquals("30 грудня", shownDate(Kind.CLOCK))
             assertTrue("MMMM" !in format(Kind.WEATHER_CLOCK))
             // На Xiaomi застосунок бачить правильний місяць, а лаунчер ні: вписуємо завжди
             ua.onestyle.widgets.widget.MonthName.shown = real; host.hyperOs = true
             org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi")
-            assertEquals("середа, 30 грудня", shownDate(Kind.WEATHER_CLOCK)); assertEquals("30 грудня", shownDate(Kind.CLOCK))
+            assertEquals("Середа, 30 грудня", shownDate(Kind.WEATHER_CLOCK)); assertEquals("30 грудня", shownDate(Kind.CLOCK))
             assertTrue("'" !in format(Kind.CLOCK))
         } finally { ua.onestyle.widgets.widget.MonthName.shown = real }
     }
@@ -355,7 +398,8 @@ class RenderTest {
         for (kind in Kind.entries) for (style in kind.styles) for (theme in listOf(Theme.WALLPAPER, Theme.DARK)) for ((w, h) in sizes) {
             val c = WidgetConfig(style = style, theme = theme, showIcon = true)
             val root = host.inflate(WidgetRenderer(app, view(cold)).render(kind, 1, c, SizeF(w.toFloat(), h.toFloat()))) as android.widget.LinearLayout
-            val clocks = listOf(R.id.day_text, R.id.date_text).mapNotNull { root.findViewById<android.widget.TextClock>(it) }.filter { it.visibility == View.VISIBLE }
+            val clocks = listOf(R.id.day_text, R.id.date_text).mapNotNull { root.findViewById<android.widget.TextClock>(it) }.filter { it.visibility != View.GONE }
+            listOf(R.id.day_names, R.id.date_months).forEach { root.findViewById<View>(it)?.visibility = View.GONE }
             for (date in dates) {
                 clocks.forEach { it.text = android.text.format.DateFormat.format(it.format24Hour, date) }
                 root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)

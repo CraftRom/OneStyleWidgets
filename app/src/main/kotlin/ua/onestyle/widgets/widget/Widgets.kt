@@ -99,7 +99,7 @@ object WidgetUpdater {
             manager.updateAppWidget(id, renderer.render(kind, id, config, sizes))
             configs.setDrawn(id, state)
         }
-        if (renderer.fixedMonth) MonthName.arm(context)
+        if (renderer.fixedMonth) MonthName.arm(context, tomorrow = renderer.weekly)
     }
 }
 

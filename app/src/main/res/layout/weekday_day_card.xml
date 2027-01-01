@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Згенеровано tools/make_layouts.py (weekday) — не редагувати вручну -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+  <TextClock android:id="@+id/weekday_mark" android:layout_width="wrap_content" android:layout_height="1px" android:singleLine="true" android:textSize="4000dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:importantForAccessibility="no" />
+  <TextClock android:id="@+id/weekday_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="32dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:letterSpacing="-0.03" android:format12Hour="EEEE" android:format24Hour="EEEE" />
+</LinearLayout>

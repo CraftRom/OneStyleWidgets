@@ -9,6 +9,7 @@ import android.text.format.DateFormat
 import android.widget.TextClock
 import ua.onestyle.widgets.R
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
@@ -31,7 +32,7 @@ object MonthName {
             ?: DateFormat.format(pattern, Calendar.getInstance()).toString()
     }
 
-    private fun today() = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate()
+    internal fun today(): LocalDate = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate()
 
     /** Друга половина правила «1–9 / 10–31»: змінилася — вписані назви треба оновити. */
     fun phase(): String = today().run { "$monthValue${if (dayOfMonth < 10) "a" else "b"}" }
@@ -42,6 +43,9 @@ object MonthName {
         val two = fix(context, pattern, locale, month, month)
         return (if (today().dayOfMonth < 10) two else fix(context, pattern, locale, month, (month + 1) % 12)) to two
     }
+
+    /** Формат для певної дати найближчого тижня. */
+    fun format(context: Context, pattern: String, locale: Locale, date: LocalDate) = fix(context, pattern, locale, today().monthValue - 1, date.monthValue - 1)
 
     /** Вписує назву місяця [month], якщо оболонка пише поточний місяць [current] у називному відмінку. */
     private fun fix(context: Context, pattern: String, locale: Locale, current: Int, month: Int): String {
@@ -60,10 +64,10 @@ object MonthName {
         }.joinToString("'")
     }
 
-    /** Перемалювати 1-го або 10-го числа, що ближче. Телефон не будить: спрацює, щойно ввімкнуть екран. */
-    fun arm(context: Context) {
+    /** Перемалювати 1-го або 10-го числа, що ближче, або [tomorrow]. Телефон не будить: спрацює, щойно ввімкнуть екран. */
+    fun arm(context: Context, tomorrow: Boolean = false) {
         val day = today()
-        val next = (if (day.dayOfMonth < 10) day.withDayOfMonth(10) else day.withDayOfMonth(1).plusMonths(1)).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val next = (if (tomorrow) day.plusDays(1) else if (day.dayOfMonth < 10) day.withDayOfMonth(10) else day.withDayOfMonth(1).plusMonths(1)).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = PendingIntent.getBroadcast(context, 0, Intent(context, SystemEventsReceiver::class.java).setAction(ACTION),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, next, intent)

@@ -12,6 +12,7 @@ import ua.onestyle.widgets.data.Scale
 import ua.onestyle.widgets.data.Style
 import ua.onestyle.widgets.data.WidgetConfig
 import java.util.Calendar
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -105,6 +106,7 @@ class Type(context: Context, families: List<String> = if (isXiaomi) listOf(LIGHT
 class Fitter(context: Context, private val type: Type) {
     private val density = context.resources.displayMetrics.density
     private val locale: Locale = context.resources.configuration.locales[0]
+    val weekday = Weekday(locale, type)
     private val days by lazy { longest(listOf("EEEE")) }
     private val dates = HashMap<String, String>()
 
@@ -174,7 +176,7 @@ class Fitter(context: Context, private val type: Type) {
         val paint = type.paint(Type.REGULAR)
         val day = Calendar.getInstance().apply { set(2026, Calendar.JANUARY, 20, 12, 0) }
         // По тижню з кожного місяця: усі пари «день тижня + місяць» із двозначним числом
-        return (0 until 12).flatMap { m -> (20..26).map { d -> day.set(2026, m, d); patterns.joinToString("") { DateFormat.format(it, day) } } }.maxBy { paint.measureText(it) }
+        return (0 until 12).flatMap { m -> (20..26).map { d -> day.set(2026, m, d); patterns.joinToString("") { DateFormat.format(if (weekday.isNeeded) weekday.literal(it, LocalDate.of(2026, m + 1, d).dayOfWeek) else it, day) } } }.maxBy { paint.measureText(it) }
     }
 
     companion object {

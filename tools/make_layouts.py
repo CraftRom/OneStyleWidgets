@@ -9,9 +9,10 @@
 не завантажує @font/… (у тестах і прев'ю всередині застосунку вони працюють, у лаунчері — ні).
 """
 import os
+import re
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/layout')
 for f in os.listdir(RES):
-    if f.startswith(('w_', 'preview_', 'date_months_', 'outline_time')): os.remove(os.path.join(RES, f))
+    if f.startswith(('w_', 'preview_', 'date_months_', 'outline_time', 'weekday')): os.remove(os.path.join(RES, f))
 
 WRAP = 'android:layout_width="wrap_content" android:layout_height="wrap_content"'
 FONTS = {'light': 'sans-serif-light', 'regular': 'sans-serif'}
@@ -135,6 +136,54 @@ def date_months(c, name, extra=''):
 </FrameLayout>
 ''')
 
+def day_row(c, hollow):
+    """День тижня; поверх нього Weekday за потреби додає назви з великої літери — weekday.xml."""
+    day = clockview(c, 'day_text', 32, 'light', 'EEEE', display=True)
+    return (f'<RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content">'
+            + (outlined(day, 'day_text', 'android:id="@+id/day_box" ') if hollow else day) +
+            '<FrameLayout android:id="@+id/day_names" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" '
+            f'android:layout_alignTop="@id/{"day_box" if hollow else "day_text"}" android:layout_alignBottom="@id/{"day_box" if hollow else "day_text"}"/></RelativeLayout>')
+
+WEEK, EDGE = 400000, 2000                    # dp: стрічка, довша за всі назви разом; місце праворуч, ширше за віджет
+MARK = ('android:layout_width="wrap_content" android:layout_height="1px" android:singleLine="true" android:textSize="4000dp" '
+        'android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:importantForAccessibility="no" ')     # кегль дублюється у Weekday.kt
+
+def weekday():
+    """Сім готових написів, по одному на день тижня. Потрібний вибирає сам лаунчер, без нашого процесу.
+
+    weekday_now — TextClock із сьогоднішньою назвою величезним прозорим кеглем. Перед кожним готовим написом стоїть
+    така сама мітка зі своєю назвою. Стрічку зсунуто ліворуч рівно на ширину weekday_now, тож біля краю віджета
+    опиняється лише напис, чия мітка такої самої ширини, а решта — далеко за межами. Усе міряє лаунчер одним
+    і тим самим шрифтом, тому ні шрифт теми, ні щільність екрана ні на що не впливають.
+    """
+    head = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Згенеровано tools/make_layouts.py (weekday) — не редагувати вручну -->\n'
+    ns = 'xmlns:android="http://schemas.android.com/apk/res/android" '
+    open(os.path.join(RES, 'weekday.xml'), 'w', encoding='utf-8').write(f'''{head}<FrameLayout {ns}android:layout_width="match_parent" android:layout_height="wrap_content" android:layoutDirection="ltr">
+  <FrameLayout android:layout_width="{WEEK}dp" android:layout_height="wrap_content" android:layout_marginLeft="{EDGE - WEEK}dp" android:layout_gravity="left">
+    <RelativeLayout {WRAP} android:layout_gravity="right">
+      <LinearLayout android:id="@+id/weekday_box" {WRAP} android:orientation="horizontal" android:baselineAligned="false">
+        <TextClock android:id="@+id/weekday_now" {MARK}/>
+        <FrameLayout android:layout_width="{EDGE}dp" android:layout_height="1px"/>
+      </LinearLayout>
+      <FrameLayout {WRAP} android:layout_alignLeft="@id/weekday_box" android:layout_alignRight="@id/weekday_box">
+        <FrameLayout android:id="@+id/weekday_names" android:layout_width="{WEEK}dp" android:layout_height="wrap_content" android:layout_gravity="left"/>
+      </FrameLayout>
+    </RelativeLayout>
+  </FrameLayout>
+</FrameLayout>
+''')
+    def row(name, text):
+        open(os.path.join(RES, f'weekday_{name}.xml'), 'w', encoding='utf-8').write(
+            f'''{head}<LinearLayout {ns}{WRAP} android:orientation="horizontal" android:baselineAligned="false">
+  <TextClock android:id="@+id/weekday_mark" {MARK}/>
+  {text}
+</LinearLayout>
+''')
+    for surface, shadow in (('wall', 'Modern'), ('card', None)):
+        row(f'day_{surface}', clockview(Ctx(shadow), 'weekday_text', 32, 'light', 'EEEE', display=True))
+        row(f'date_{surface}', clockview(Ctx(shadow), 'weekday_text', 14, 'light', 'EEEE, d MMMM'))
+    row('day_outline', outlined(clockview(Ctx(), 'weekday_text', 32, 'light', 'EEEE', display=True), 'weekday_text'))
+
 def save(name, kids, surface):
     open(os.path.join(RES, name + '.xml'), 'w', encoding='utf-8').write(f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- Згенеровано tools/make_layouts.py — не редагувати вручну -->
@@ -146,8 +195,7 @@ def save(name, kids, surface):
 ''' + '\n'.join(kids) + '\n</LinearLayout>\n')
 
 def clock_widget(c, name, surface, hollow=False):
-    day = clockview(c, 'day_text', 32, 'light', 'EEEE', display=True)
-    save(name, [outlined(day, 'day_text') if hollow else day, time_rows() if hollow else clock(c, 32), date_text(c, 'd MMMM')], surface)
+    save(name, [day_row(c, hollow), time_rows() if hollow else clock(c, 32), date_text(c, 'd MMMM')], surface)
 
 def weather_widget(c, name, surface, classic=False):
     caps = 'android:textAllCaps="true" ' if classic else ''
@@ -176,6 +224,7 @@ for surface in ('wall', 'card'):
     date_months(modern, f'date_months_{surface}')
     date_months(classic, f'date_months_classic_{surface}', 'android:textAllCaps="true" ')
 outline_time(Ctx(), 32)
+weekday()
 clock_widget(Ctx(), 'w_clock_outline', 'card', hollow=True)       # контур потребує суцільного фону
 
 # --- Прев'ю у списку віджетів: ті самі layout'и з прикладом даних і темною підкладкою
@@ -185,5 +234,9 @@ for kind in ('clock', 'weather', 'wclock'):
     x = x.replace('android:padding="5dp"', 'android:padding="18dp"')
     for id, text in (('temp', '18'), ('weather_des', '@string/preview_weather')):
         x = x.replace(f'<TextView android:id="@+id/{id}" ', f'<TextView android:id="@+id/{id}" android:text="{text}" ')
+    # День і дата в прев'ю — готовий текст: назву дня з великої літери TextClock сам не напише
+    day = 'preview_day_month' if kind == 'clock' else 'preview_date'
+    x = re.sub(r'<TextClock (android:id="@\+id/(day_text|date_text)".*?)android:format12Hour="[^"]*" android:format24Hour="[^"]*" ',
+               lambda m: f'<TextView {m[1]}android:text="@string/{"preview_day" if m[2] == "day_text" else day}" ', x)
     open(os.path.join(RES, f'preview_{kind}.xml'), 'w', encoding='utf-8').write(x)
 print(sum(f.startswith('w_') for f in os.listdir(RES)), 'layouts')

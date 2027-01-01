@@ -37,10 +37,15 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
     private val type = (if (clockFamilies == null) Type(context) else Type(context, clockFamilies))
     private val fitter = Fitter(context, type)
     private val redDigit = RedDigit(context, type)
+    private val locale = context.resources.configuration.locales[0]
     private val patterns = HashMap<String, Pair<String, String>>()
 
     /** Назву місяця вписано готовим текстом: після зміни місяця віджет треба перемалювати. */
-    val fixedMonth get() = patterns.any { (plain, shown) -> shown.toList().any { it != plain } }
+    val fixedMonth get() = weekly || patterns.any { (plain, shown) -> shown.toList().any { it != plain } }
+
+    /** Назви місяців вписано на тиждень уперед, по одній на день тижня: перемальовуємо щодня. */
+    var weekly = false
+        private set
 
     /**
      * Усе, від чого залежить вигляд віджета, одним рядком: однаковий рядок — перемальовувати нема чого.
@@ -53,7 +58,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
             context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime,
             config, sizes, c.locales.toLanguageTags(), c.densityDpi, type.signature,
-            ZoneId.systemDefault(), MonthName.phase(),
+            ZoneId.systemDefault(), MonthName.phase(), if (weekly(config)) MonthName.today() else null,
             w?.let { listOf(it.condition, it.isDay, describe(it, config, data.units.temperature(it.temperature))) },
             kind.zones.map { TapActions.activity(context, id, config.action(it)).component?.flattenToShortString() },
         ).joinToString("|")
@@ -73,7 +78,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         val v = RemoteViews(context.packageName, layout(kind, config))
         sizes(v, kind, config, fit)
         val main = colors(v, kind, config)
-        dates(v, kind, id, config, fit)
+        dates(v, kind, id, config, fit, size)
         if (outlined(kind, config)) outlineTime(v, config, fit.look, TapActions.pendingIntent(context, id, Zone.CLOCK, config.action(Zone.CLOCK)))
         else if (kind != Kind.WEATHER) hours(v, config, fit.look, main)
         if (kind != Kind.CLOCK) weather(v, kind, config, fit)
@@ -178,17 +183,57 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
 
     // --- Час і дата: TextClock живе в лаунчері й не потребує ані будильників, ані служби --------
 
-    private fun dates(v: RemoteViews, kind: Kind, id: Int, config: WidgetConfig, fit: Fit) {
+    private fun dates(v: RemoteViews, kind: Kind, id: Int, config: WidgetConfig, fit: Fit, size: SizeF) {
+        val tap = TapActions.pendingIntent(context, id, Zone.DATE, config.action(Zone.DATE))
+        val marks = if (config.style == Style.CLASSIC) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
         val pattern = fitter.datePattern(kind, config.style, fit.form)
-        val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(context, pattern, context.resources.configuration.locales[0]) }
+        val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(context, pattern, locale) }
         RedDigit.clockFormat(v, R.id.date_text, two, null)
         val hidden = kind != Kind.CLOCK && fit.form.oneRow
         val switch = !hidden && (one != pattern || two != pattern)
-        v.setViewVisibility(R.id.date_text, if (hidden) View.GONE else if (switch) View.INVISIBLE else View.VISIBLE)
-        v.setViewVisibility(R.id.date_months, if (switch) View.VISIBLE else View.GONE)
+        val named = !hidden && marks != null && Weekday.isIn(pattern)
+        v.setViewVisibility(R.id.date_text, if (hidden) View.GONE else if (switch || named) View.INVISIBLE else View.VISIBLE)
+        v.setViewVisibility(R.id.date_months, if (switch || named) View.VISIBLE else View.GONE)
         v.removeAllViews(R.id.date_months)
-        if (switch) v.addView(R.id.date_months, months(config, fit, one, two, TapActions.pendingIntent(context, id, Zone.DATE, config.action(Zone.DATE))))
-        if (kind == Kind.CLOCK) (if (config.style == Style.OUTLINE) OUTLINE_DAY + R.id.day_text else intArrayOf(R.id.day_text)).forEach { RedDigit.clockFormat(v, it, "EEEE", null) }
+        if (named) v.addView(R.id.date_months, week(config, marks, pattern, false, fit, tap))
+        else if (switch) v.addView(R.id.date_months, months(config, fit, one, two, tap))
+        if (kind != Kind.CLOCK) return
+        val day = if (config.style == Style.OUTLINE) OUTLINE_DAY + R.id.day_text else intArrayOf(R.id.day_text)
+        day.forEach { RedDigit.clockFormat(v, it, "EEEE", null) }
+        v.removeAllViews(R.id.day_names)
+        val over = marks != null && !fit.form.oneRow
+        v.setViewVisibility(R.id.day_names, if (over) View.VISIBLE else View.GONE)
+        if (!over) return
+        day.forEach { v.setViewVisibility(it, View.INVISIBLE) }
+        v.addView(R.id.day_names, week(config, marks, "EEEE", true, fit, tap))
+    }
+
+    private fun weekly(config: WidgetConfig) = fitter.weekday.isNeeded && config.style != Style.CLASSIC && locale.let { MonthName.formats(context, "d MMMM", it).toList().any { f -> f != "d MMMM" } || Type.isXiaomi }
+
+    /** Сім готових написів — по одному на кожен із найближчих днів; видно той, чия мітка збіглася з сьогоднішньою. Див. Weekday. */
+    private fun week(config: WidgetConfig, marks: Pair<String, List<String>>, pattern: String, isDay: Boolean, fit: Fit, tap: PendingIntent): RemoteViews {
+        val wall = config.theme.transparent && config.style != Style.OUTLINE
+        val layout = if (!isDay) { if (wall) R.layout.weekday_date_wall else R.layout.weekday_date_card } else if (config.style == Style.OUTLINE) R.layout.weekday_day_outline
+            else if (wall) R.layout.weekday_day_wall else R.layout.weekday_day_card
+        val texts = if (layout == R.layout.weekday_day_outline) WEEKDAY_OUTLINE + R.id.weekday_text else intArrayOf(R.id.weekday_text)
+        val o = RemoteViews(context.packageName, R.layout.weekday)
+        RedDigit.clockFormat(o, R.id.weekday_now, marks.first, null)
+        for (i in 0L..6L) {
+            val date = MonthName.today().plusDays(i)
+            val plain = MonthName.format(context, pattern, locale, date)
+            if (plain != pattern) weekly = true
+            val row = RemoteViews(context.packageName, layout)
+            RedDigit.clockFormat(row, R.id.weekday_mark, marks.second[date.dayOfWeek.value - 1], null)
+            for (id in texts) {
+                RedDigit.clockFormat(row, id, fitter.weekday.literal(plain, date.dayOfWeek), null)
+                row.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, if (isDay) fit.look.day else fit.look.date)
+                if (isDay) row.setFloat(id, "setLetterSpacing", fitter.daySpacing) else row.setViewPadding(id, 0, px(fit.look.dateTop), 0, 0)
+            }
+            row.setColor(R.id.weekday_text, "setTextColor", if (isDay) mainColor(config) else secondColor(config))
+            row.setOnClickPendingIntent(R.id.weekday_text, tap)
+            o.addView(R.id.weekday_names, row)
+        }
+        return o
     }
 
     /** Дата з готовими назвами місяців: [one] лаунчер показує 1–9 числа, [two] — 10–31. Див. MonthName. */
@@ -332,6 +377,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         private const val SWITCH_12 = "\u200B"
         private val SWITCH_24 = "—".repeat(40)
         private val OUTLINE_DAY = intArrayOf(R.id.day_text_o1, R.id.day_text_o2, R.id.day_text_o3, R.id.day_text_o4)
+        private val WEEKDAY_OUTLINE = intArrayOf(R.id.weekday_text_o1, R.id.weekday_text_o2, R.id.weekday_text_o3, R.id.weekday_text_o4)
         private val MAIN_TEXT = mapOf(
             Kind.CLOCK to CLOCK_IDS + R.id.day_text,
             Kind.WEATHER to listOf(R.id.temp, R.id.degree, R.id.weather_des, R.id.slogan1, R.id.slogan2),
