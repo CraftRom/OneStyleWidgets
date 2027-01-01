@@ -293,6 +293,23 @@ class RenderTest {
         }
     }
 
+    /** Для застосунку в налаштуваннях Android вибрано іншу мову: день і дата на віджеті — мовою телефона, як їх пише лаунчер. */
+    @Test @Config(sdk = [34]) fun appLanguageDiffers() {
+        val real = ua.onestyle.widgets.widget.phoneLanguages
+        for ((phone, own) in listOf("uk-UA" to "en-US", "en-US" to "uk-UA")) {
+            // Процес лаунчера: його мова — мова телефона. Наш контекст — мовою застосунку
+            org.robolectric.RuntimeEnvironment.setQualifiers("+" + phone.replace("-", "-r")); java.util.Locale.setDefault(java.util.Locale.forLanguageTag(phone))
+            ua.onestyle.widgets.widget.phoneLanguages = { android.os.LocaleList.forLanguageTags(phone) }
+            val ours = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(own)) })
+            for (kind in Kind.entries) {
+                val v = Host().run { inflate(WidgetRenderer(ours, view()).render(kind, 1, WidgetConfig(), SizeF(343f, 200f)), 900, 525).also { redraw(it, 900, 525) } }
+                val right = if (phone == "uk-UA") "Середа" else "Wednesday"
+                assertTrue("$phone/$own $kind: ${v.seen()}", v.seen().any { right in it })
+            }
+        }
+        ua.onestyle.widgets.widget.phoneLanguages = real
+    }
+
     /** Сім назв у кожному з 16 розмірів не повинні впертися в ліміт Binder (1 МБ на весь процес). */
     @Test @Config(sdk = [36], qualifiers = UK) fun weekdayPackageSize() {
         for (kind in Kind.entries) for (style in kind.styles) {

@@ -1,9 +1,12 @@
 package ua.onestyle.widgets.widget
 
+import android.app.LocaleManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
+import android.os.LocaleList
 import android.provider.Settings
 import android.text.Layout
 import android.text.SpannableString
@@ -33,12 +36,28 @@ import kotlin.math.roundToInt
 /** Усе, що потрібно для малювання, крім самого віджета. */
 class WeatherView(val weather: Weather?, val units: Units, val placeName: String?, val now: Long = System.currentTimeMillis())
 
+/** Мови телефона, якщо для застосунку вибрано іншу (Android 13+); інакше null. Підміняють лише тести. */
+internal var phoneLanguages: (Context) -> LocaleList? = { context ->
+    if (Build.VERSION.SDK_INT < 33) null
+    else context.getSystemService(LocaleManager::class.java)?.let { m -> m.systemLocales.takeIf { !m.applicationLocales.isEmpty && !it.isEmpty } }
+}
+
+private fun Context.inSystemLanguage(): Context {
+    val languages = phoneLanguages(this) ?: return this
+    return createConfigurationContext(Configuration(resources.configuration).apply { setLocales(languages) })
+}
+
 /** Збирає RemoteViews. Використовує лише те, що є в кожному лаунчері: TextView, TextClock, ImageView, LinearLayout. */
-class WidgetRenderer(private val context: Context, private val data: WeatherView, clockFamilies: List<String>? = null) {
-    private val type = (if (clockFamilies == null) Type(context) else Type(context, clockFamilies))
-    private val fitter = Fitter(context, type)
+class WidgetRenderer(private val context: Context, private val data: WeatherView, clockFamilies: List<String>? = null, isPreview: Boolean = false) {
+    /**
+     * Дату й день пише лаунчер, а він говорить мовою телефона. Застосунку ж у налаштуваннях Android можна вибрати іншу,
+     * і тоді наші назви днів не збіглися б з його. У прев'ю всередині застосунку мова, навпаки, його власна.
+     */
+    private val launcher = if (isPreview) context else context.inSystemLanguage()
+    private val type = (if (clockFamilies == null) Type(launcher) else Type(launcher, clockFamilies))
+    private val fitter = Fitter(launcher, type)
     private val redDigit = RedDigit(context, type)
-    private val locale = context.resources.configuration.locales[0]
+    private val locale = launcher.resources.configuration.locales[0]
     private val patterns = HashMap<String, Pair<String, String>>()
 
     /** Назву місяця вписано готовим текстом: після зміни місяця віджет треба перемалювати. */
@@ -58,7 +77,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         return listOf(
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
             context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime,
-            config, sizes, c.locales.toLanguageTags(), c.densityDpi, type.signature,
+            config, sizes, c.locales.toLanguageTags(), locale, c.densityDpi, type.signature,
             ZoneId.systemDefault(), MonthName.phase(), if (weekly(config)) MonthName.today() else null,
             w?.let { listOf(it.condition, it.isDay, describe(it, config, data.units.temperature(it.temperature))) },
             kind.zones.map { TapActions.activity(context, id, config.action(it)).component?.flattenToShortString() },
@@ -193,7 +212,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         val tap = TapActions.pendingIntent(context, id, Zone.DATE, config.action(Zone.DATE))
         val marks = if (config.style == Style.CLASSIC || config.simple) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
         val pattern = fitter.datePattern(kind, config.style, fit.form)
-        val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(context, pattern, locale) }
+        val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(launcher, pattern, locale) }
         RedDigit.clockFormat(v, R.id.date_text, two, null)
         val hidden = kind != Kind.CLOCK && fit.form.oneRow
         val switch = !hidden && !config.simple && (one != pattern || two != pattern)
@@ -214,7 +233,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         v.addView(R.id.day_names, week(config, marks, "EEEE", true, fit, tap))
     }
 
-    private fun weekly(config: WidgetConfig) = !config.simple && fitter.weekday.isNeeded && config.style != Style.CLASSIC && locale.let { MonthName.formats(context, "d MMMM", it).toList().any { f -> f != "d MMMM" } || Type.isXiaomi }
+    private fun weekly(config: WidgetConfig) = !config.simple && fitter.weekday.isNeeded && config.style != Style.CLASSIC && locale.let { MonthName.formats(launcher, "d MMMM", it).toList().any { f -> f != "d MMMM" } || Type.isXiaomi }
 
     /** Сім готових написів — по одному на кожен із найближчих днів; видно той, чия мітка збіглася з сьогоднішньою. Див. Weekday. */
     private fun week(config: WidgetConfig, marks: Pair<String, List<String>>, pattern: String, isDay: Boolean, fit: Fit, tap: PendingIntent): RemoteViews {
@@ -226,7 +245,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         RedDigit.clockFormat(o, R.id.weekday_now, marks.first, null)
         for (i in 0L..6L) {
             val date = MonthName.today().plusDays(i)
-            val plain = MonthName.format(context, pattern, locale, date)
+            val plain = MonthName.format(launcher, pattern, locale, date)
             if (plain != pattern) weekly = true
             val row = RemoteViews(context.packageName, layout)
             RedDigit.clockFormat(row, R.id.weekday_mark, marks.second[date.dayOfWeek.value - 1], null)

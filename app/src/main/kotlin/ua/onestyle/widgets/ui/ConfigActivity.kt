@@ -146,7 +146,7 @@ class ConfigActivity : AppCompatActivity() {
         preview.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply { cornerRadius = dp(28).toFloat() }
         val width = resources.configuration.screenWidthDp - 64
         preview.removeAllViews()
-        preview.addView(WidgetUpdater.renderer(this).render(kind, id, config, SizeF(width.toFloat(), PREVIEW_HEIGHT.toFloat())).apply(applicationContext, preview))
+        preview.addView(WidgetUpdater.renderer(this, isPreview = true).render(kind, id, config, SizeF(width.toFloat(), PREVIEW_HEIGHT.toFloat())).apply(applicationContext, preview))
     }
 
     private companion object { const val PREVIEW_HEIGHT = 200 }

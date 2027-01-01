@@ -65,7 +65,7 @@ object WidgetUpdater {
         return providers.entries.firstOrNull { it.value.name == cls }?.key
     }
 
-    fun renderer(context: Context) = WeatherStore(context).let { WidgetRenderer(context, WeatherView(it.weather, it.units, it.place?.name)) }
+    fun renderer(context: Context, isPreview: Boolean = false) = WeatherStore(context).let { WidgetRenderer(context, WeatherView(it.weather, it.units, it.place?.name), isPreview = isPreview) }
 
     /**
      * Розміри віджета в dp для всіх орієнтацій (і складаних екранів). Не кожна оболонка заповнює

@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
+import android.icu.text.SimpleDateFormat
 import android.text.format.DateFormat
 import android.util.SizeF
 import ua.onestyle.widgets.data.Kind
@@ -172,11 +173,14 @@ class Fitter(context: Context, private val type: Type) {
         rows.maxOf { it.first } to rows.sumOf { it.second.toDouble() }.toFloat()
     }
 
+    /** DateFormat пише мовою застосунку, а дата потрібна мовою лаунчера: вони можуть різнитися. */
+    private fun text(pattern: String, day: Calendar) = if (locale == Locale.getDefault()) DateFormat.format(pattern, day) else SimpleDateFormat(pattern, locale).format(day.time)
+
     private fun longest(patterns: List<String>): String {
         val paint = type.paint(Type.REGULAR)
         val day = Calendar.getInstance().apply { set(2026, Calendar.JANUARY, 20, 12, 0) }
         // По тижню з кожного місяця: усі пари «день тижня + місяць» із двозначним числом
-        return (0 until 12).flatMap { m -> (20..26).map { d -> day.set(2026, m, d); patterns.joinToString("") { DateFormat.format(if (weekday.isNeeded) weekday.literal(it, LocalDate.of(2026, m + 1, d).dayOfWeek) else it, day) } } }.maxBy { paint.measureText(it) }
+        return (0 until 12).flatMap { m -> (20..26).map { d -> day.set(2026, m, d); patterns.joinToString("") { text(if (weekday.isNeeded) weekday.literal(it, LocalDate.of(2026, m + 1, d).dayOfWeek) else it, day) } } }.maxBy { paint.measureText(it) }
     }
 
     companion object {
