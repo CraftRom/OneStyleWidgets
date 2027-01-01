@@ -88,6 +88,7 @@ APK: `app/build/outputs/apk/release/app-release.apk`. Без власного к
 
 - [Збірка, підпис і випуск версій](docs/BUILD.md)
 - [Як усе влаштовано](docs/ARCHITECTURE.md)
+- [Сумісність із лаунчерами](docs/LAUNCHERS.md)
 
 ## Участь
 

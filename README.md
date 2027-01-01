@@ -88,6 +88,7 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. Without y
 
 - [Build, signing and releases](docs/BUILD.md) (in Ukrainian)
 - [How it works inside](docs/ARCHITECTURE.md) (in Ukrainian)
+- [Launcher compatibility](docs/LAUNCHERS.md) (in Ukrainian)
 
 <details>
 <summary><strong>Releases and changelog</strong></summary>
