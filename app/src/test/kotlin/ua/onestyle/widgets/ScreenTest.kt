@@ -89,6 +89,14 @@ class ScreenTest {
         assertEquals(c, s.load(2)); assertEquals(WidgetConfig(), s.load(3)); assertEquals(WidgetConfig(), s.load(1))
     }
 
+    /** Кожен бренд отримує свої підказки; оболонкам на основі AOSP (Pixel, Nothing, Motorola, Sony, LineageOS) нічого зайвого. */
+    @Test fun brands() {
+        val seen = "Xiaomi POCO samsung OnePlus realme vivo iQOO HONOR TECNO Infinix asus meizu google Nothing motorola Sony HMD Fairphone".split(" ").associateWith {
+            org.robolectric.shadows.ShadowBuild.setBrand(it); org.robolectric.shadows.ShadowBuild.setManufacturer(it); ua.onestyle.widgets.ui.Oem.current.name
+        }
+        assertEquals("XIAOMI XIAOMI SAMSUNG OPPO OPPO VIVO VIVO HUAWEI TRANSSION TRANSSION ASUS MEIZU OTHER OTHER OTHER OTHER OTHER OTHER", seen.values.joinToString(" "))
+    }
+
     /** Лаунчер каже «гаразд», але вікна не показує: пояснюємо, що робити. Якщо вікно з'явилося або віджет додано — мовчимо. */
     @Test fun silentPinRefusal() {
         val m = shadowOf(AppWidgetManager.getInstance(app)).apply { setRequestPinAppWidgetSupported(true) }

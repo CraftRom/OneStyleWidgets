@@ -107,6 +107,9 @@
   <string name="oem_oppo">ColorOS / OxygenOS / realme UI: allow auto launch and background activity.</string>
   <string name="oem_vivo">Funtouch / OriginOS: allow autostart and high background power use.</string>
   <string name="oem_huawei">EMUI / MagicOS: in App launch switch to manual and enable all items.</string>
+  <string name="oem_transsion">HiOS / XOS: allow auto-start in Phone Master and turn off battery restrictions for this app.</string>
+  <string name="oem_asus">ZenUI: allow auto-start in Mobile Manager and turn off battery restrictions for this app.</string>
+  <string name="oem_meizu">Flyme: in the app permissions allow background work.</string>
   <string name="oem_other">Usually nothing to set up. If weather stops updating, set battery use to Unrestricted.</string>
   <string name="wx_sunny">Sunny</string>
   <string name="wx_clear">Clear</string>

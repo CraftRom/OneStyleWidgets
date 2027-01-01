@@ -123,14 +123,33 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-/** Де в оболонці вмикають автозапуск і знімають обмеження батареї. */
+/**
+ * Де в оболонці вмикають автозапуск і знімають обмеження батареї. Ці екрани ніде не описані й між версіями зникають або
+ * закриваються для інших застосунків, тому пробуємо по черзі, а наприкінці завжди є «Відомості про застосунок».
+ * Pixel, Nothing, Motorola, Sony, LineageOS та інші оболонки на основі AOSP власних обмежень не мають: вони в [OTHER].
+ */
 enum class Oem(private val brands: List<String>, val hint: Int, vararg screens: Pair<String, String>) {
     XIAOMI(listOf("xiaomi", "redmi", "poco"), R.string.oem_xiaomi,
         "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-    SAMSUNG(listOf("samsung"), R.string.oem_samsung),
-    OPPO(listOf("oppo", "oneplus", "realme"), R.string.oem_oppo),
-    VIVO(listOf("vivo", "iqoo"), R.string.oem_vivo),
-    HUAWEI(listOf("huawei", "honor"), R.string.oem_huawei),
+    SAMSUNG(listOf("samsung"), R.string.oem_samsung,
+        "com.samsung.android.lool" to "com.samsung.android.sm.battery.ui.BatteryActivity",
+        "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity"),
+    OPPO(listOf("oppo", "oneplus", "realme"), R.string.oem_oppo,
+        "com.oplus.safecenter" to "com.oplus.safecenter.startupapp.view.StartupAppListActivity",
+        "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
+        "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+    VIVO(listOf("vivo", "iqoo"), R.string.oem_vivo,
+        "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+        "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
+    HUAWEI(listOf("huawei", "honor"), R.string.oem_huawei,
+        "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+    TRANSSION(listOf("tecno", "infinix", "itel"), R.string.oem_transsion,
+        "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity"),
+    ASUS(listOf("asus"), R.string.oem_asus,
+        "com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity",
+        "com.asus.mobilemanager" to "com.asus.mobilemanager.powersaver.PowerSaverSettings"),
+    MEIZU(listOf("meizu"), R.string.oem_meizu),
     OTHER(emptyList(), R.string.oem_other);
 
     val screens = screens.map { (pkg, cls) -> ComponentName(pkg, cls) }

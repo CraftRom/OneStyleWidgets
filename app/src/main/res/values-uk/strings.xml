@@ -104,6 +104,9 @@
   <string name="oem_oppo">ColorOS / OxygenOS / realme UI: дозвольте автозапуск і фонову активність.</string>
   <string name="oem_vivo">Funtouch / OriginOS: дозвольте автозапуск і високе фонове споживання.</string>
   <string name="oem_huawei">EMUI / MagicOS: у «Запуску застосунків» перейдіть на ручне керування й увімкніть усі пункти.</string>
+  <string name="oem_transsion">HiOS / XOS: дозвольте автозапуск у Phone Master і вимкніть обмеження батареї для застосунку.</string>
+  <string name="oem_asus">ZenUI: дозвольте автозапуск у Mobile Manager і вимкніть обмеження батареї для застосунку.</string>
+  <string name="oem_meizu">Flyme: у дозволах застосунку увімкніть роботу у фоні.</string>
   <string name="oem_other">Зазвичай нічого налаштовувати не треба. Якщо погода не оновлюється, дозвольте використання батареї без обмежень.</string>
   <string name="wx_sunny">Сонячно</string>
   <string name="wx_clear">Ясно</string>

@@ -32,6 +32,9 @@ object TapActions {
         "net.oneplus.weather", "com.coloros.weather2",          // OnePlus / OPPO / realme
         "com.huawei.android.totemweather",                      // Huawei
         "com.vivo.weather",                                     // vivo / iQOO
+        "com.rlk.weathers",                                     // Tecno / Infinix / itel
+        "com.asus.weathertime",                                 // ASUS
+        "com.meizu.flyme.weather",                              // Meizu
     )
 
     fun pendingIntent(context: Context, widgetId: Int, zone: Zone, action: String): PendingIntent {
