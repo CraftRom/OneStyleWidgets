@@ -24,6 +24,8 @@ data class Match(
  * на Львівщині. Тому результати кількох джерел зливаються, а однойменні пункти розрізняє область і район.
  */
 object PlaceSearch {
+    private fun JSONObject.placeName() = (opt("name") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
     private val COORDINATES = Regex("""\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*""")
 
     /** «49.52, 23.98» — координати, скопійовані з карти. */
@@ -63,7 +65,10 @@ object PlaceSearch {
             else -> return@mapNotNull null
         }
         val a = o.optJSONObject("address") ?: JSONObject()
-        Match(o.optString("name").ifEmpty { return@mapNotNull null }, o.getString("lat").toDouble(), o.getString("lon").toDouble(),
+        val name = o.placeName() ?: return@mapNotNull null
+        val lat = o.optDouble("lat").takeIf { it in -90.0..90.0 } ?: return@mapNotNull null
+        val lon = o.optDouble("lon").takeIf { it in -180.0..180.0 } ?: return@mapNotNull null
+        Match(name, lat, lon,
             listOf("state", "district", "municipality").map(a::optString).filter { it.isNotEmpty() }.distinct(), a.optString("country"), kind,
             o.optJSONObject("extratags")?.optString("population")?.filter(Char::isDigit)?.toLongOrNull() ?: 0)
     }
@@ -86,8 +91,11 @@ object PlaceSearch {
 
     fun parseOpenMeteo(body: String): List<Match> = JSONObject(body).optJSONArray("results")?.objects().orEmpty()
         .filter { it.optString("feature_code", "PPL").startsWith("PPL") }                    // без аеропортів, гір тощо
-        .map { o ->
-            Match(o.getString("name"), o.getDouble("latitude"), o.getDouble("longitude"),
+        .mapNotNull { o ->
+            val name = o.placeName() ?: return@mapNotNull null
+            val lat = o.optDouble("latitude").takeIf { it in -90.0..90.0 } ?: return@mapNotNull null
+            val lon = o.optDouble("longitude").takeIf { it in -180.0..180.0 } ?: return@mapNotNull null
+            Match(name, lat, lon,
                 listOf("admin1", "admin2", "admin3").map(o::optString).filter { it.isNotEmpty() }.distinct(), o.optString("country"), population = o.optLong("population"))
         }
 

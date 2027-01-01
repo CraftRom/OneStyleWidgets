@@ -156,6 +156,31 @@ class UpdateTest {
         assertEquals(UpdateProblem.DAMAGED, Updater.checkArchive(info("app", 1_050_007, "aa"), info("app", 1_050_007, "aa"), release))
     }
 
+    @Test fun cancelledCheckCannotReplaceCachedReleases() {
+        val real = ua.onestyle.widgets.weather.Http.transport
+        val started = CountDownLatch(1)
+        try {
+            ua.onestyle.widgets.weather.Http.transport = {
+                started.countDown()
+                gate.await()
+                json()
+            }
+            updater.check()
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            updater.cancel()
+            // Друга перевірка чекає завершення першої під тим самим Mutex.
+            ua.onestyle.widgets.weather.Http.transport = { throw java.io.IOException("offline") }
+            updater.check()
+            gate.countDown()
+            assertEquals(UpdateProblem.NETWORK, idleStep().problem)
+            assertFalse(File(folder, "releases.json").exists())
+            assertEquals(0L, create().state.value.checkedAt)
+        } finally {
+            gate.countDown()
+            ua.onestyle.widgets.weather.Http.transport = real
+        }
+    }
+
     @Test fun cancelFreesTheScreenAtOnce() {
         val release = checked()
         hold = true

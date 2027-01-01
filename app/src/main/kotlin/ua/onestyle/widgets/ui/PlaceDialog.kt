@@ -17,12 +17,13 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,33 +55,44 @@ class PlaceDialog(private val activity: AppCompatActivity, private val onPick: (
             .setNeutralButton(R.string.place_mine) { _, _ -> requestLocation() }
             .setNegativeButton(R.string.cancel, null).show()
         // Діалог закриваємо лише після вдалого пошуку, щоб не вводити назву знову
-        fun go() { input.text.toString().trim().takeIf { it.length >= 2 }?.let { search(it, dialog) } }
+        var pending: Job? = null
+        dialog.setOnDismissListener { pending?.cancel() }
+        input.doAfterTextChanged {
+            if (pending?.isActive == true) {
+                pending?.cancel()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply { isEnabled = true; setText(R.string.search) }
+            }
+        }
+        fun go() {
+            if (pending?.isActive == true) return
+            input.text.toString().trim().takeIf { it.length >= 2 }?.let { pending = search(it, dialog, input) }
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { go() }
         input.setOnEditorActionListener { _, id, _ -> (id == EditorInfo.IME_ACTION_SEARCH).also { if (it) go() } }
         input.requestFocus()
     }
 
-    private fun search(query: String, dialog: AlertDialog) {
+    private fun search(query: String, dialog: AlertDialog, input: EditText): Job? {
         PlaceSearch.coordinates(query)?.let { (lat, lon) ->
             dialog.dismiss()
             activity.lifecycleScope.launch { confirm(named(lat, lon), ::show) }
-            return
+            return null
         }
         val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply { isEnabled = false; setText(R.string.searching) }
-        activity.lifecycleScope.launch {
+        return activity.lifecycleScope.launch {
             val language = locale.language
-            // Джерела незалежні: якщо одне недоступне, лишаються інші
-            val found = listOf(
-                async { attempt { PlaceSearch.openStreetMap(query, language) } },
-                async { attempt(GEOCODER_TIMEOUT) { systemSearch(query) } },
-                async { attempt { PlaceSearch.openMeteo(query, language) } },
-            ).awaitAll()
+            val system = async { attempt(GEOCODER_TIMEOUT) { systemSearch(query) } }
+            val osm = attempt(8_000) { PlaceSearch.openStreetMap(query, language) }
+            // GeoNames використовується лише за відсутності результатів OSM.
+            val geo = if (osm.isNullOrEmpty()) attempt(12_000) { PlaceSearch.openMeteo(query, language) } else null
+            val local = system.await()
             if (!dialog.isShowing) return@launch                         // поки шукали, натиснули «Скасувати»
             button.isEnabled = true
             button.setText(R.string.search)
-            val matches = PlaceSearch.combine(query, found[0], found[1], found[2])
+            if (input.text.toString().trim() != query) return@launch
+            val matches = PlaceSearch.combine(query, osm, local, geo)
             when {
-                found.all { it == null } -> toast(R.string.net_error)
+                osm == null && geo == null && local.isNullOrEmpty() -> toast(R.string.net_error)
                 matches.isEmpty() -> toast(R.string.nothing_found)
                 else -> { dialog.dismiss(); list(matches) }
             }
@@ -88,9 +100,9 @@ class PlaceDialog(private val activity: AppCompatActivity, private val onPick: (
     }
 
     /** Окремий scope: системний Geocoder може зависнути й не реагувати на скасування, а пошук чекати на нього не має. */
-    private suspend fun attempt(timeout: Long = 20_000, source: suspend () -> List<Match>): List<Match>? {
+    private suspend fun attempt(timeout: Long, source: suspend () -> List<Match>): List<Match>? {
         val job = CoroutineScope(Dispatchers.IO).async { runCatching { source() }.getOrNull() }
-        return withTimeoutOrNull(timeout) { job.await() }.also { job.cancel() }
+        return try { withTimeoutOrNull(timeout) { job.await() } } finally { job.cancel() }
     }
 
     /** Назва й під нею область, район, країна, населення: однойменні пункти мають відрізнятися з першого погляду. */
@@ -137,7 +149,7 @@ class PlaceDialog(private val activity: AppCompatActivity, private val onPick: (
     @Suppress("DEPRECATION")
     private fun systemSearch(query: String): List<Match> {
         if (!Geocoder.isPresent()) return emptyList()
-        return Geocoder(activity, locale).getFromLocationName(query, 10).orEmpty().filter { it.locality != null && it.thoroughfare == null }.map {
+        return Geocoder(activity, locale).getFromLocationName(query, 10).orEmpty().filter { it.locality != null && it.thoroughfare == null && it.hasLatitude() && it.hasLongitude() }.map {
             Match(it.locality, it.latitude, it.longitude, listOfNotNull(it.adminArea, it.subAdminArea).distinct(), it.countryName.orEmpty())
         }
     }

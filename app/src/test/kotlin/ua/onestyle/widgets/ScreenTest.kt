@@ -141,7 +141,9 @@ class ScreenTest {
     /** Пошук → список однойменних → перевірка → вибір. */
     @Test fun choosingPlace() {
         val real = Http.transport
+        val requests = java.util.concurrent.atomic.AtomicInteger()
         Http.transport = { url ->
+            requests.incrementAndGet()
             if ("nominatim" in url) """[
                 {"lat":"46.9758","lon":"31.9939","addresstype":"city","name":"Миколаїв","address":{"municipality":"Миколаївська міська громада","district":"Миколаївський район","state":"Миколаївська область","country":"Україна"},"extratags":{"population":"470011"}},
                 {"lat":"49.5237","lon":"23.9853","addresstype":"town","name":"Миколаїв","address":{"municipality":"Миколаївська міська громада","district":"Стрийський район","state":"Львівська область","country":"Україна"},"extratags":{"population":"14498"}},
@@ -155,9 +157,11 @@ class ScreenTest {
             dialogShot("place_search")
             val first = dialog()
             first.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            first.window!!.decorView.all().filterIsInstance<EditText>().first().onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
             Thread.sleep(500); idle()
             assertTrue(dialog() === first)                                  // Geocoder у Robolectric «зависає» — чекаємо лише до межі
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
+            assertEquals(1, requests.get())
             dialogShot("place_list")
             dialog().listView.run { performItemClick(null, 1, 1L) }; idle()
             dialogShot("place_confirm")
