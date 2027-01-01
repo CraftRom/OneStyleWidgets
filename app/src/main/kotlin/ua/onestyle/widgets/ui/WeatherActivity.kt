@@ -63,7 +63,8 @@ class WeatherActivity : AppCompatActivity() {
     private fun day(d: DayForecast) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(48)
-        val name = d.date.format(DateTimeFormatter.ofPattern("EEEE", resources.configuration.locales[0]))
+        val locale = resources.configuration.locales[0]
+        val name = d.date.format(DateTimeFormatter.ofPattern("EEEE", locale)).replaceFirstChar { it.titlecase(locale) }
         addView(label(name, M.attr.textAppearanceBodyLarge), LinearLayout.LayoutParams(0, -2, 1f))
         addView(icon(d.condition.icon(true)).apply { contentDescription = getString(d.condition.text(true)) }, LinearLayout.LayoutParams(dp(24), dp(24)))
         val range = "${store.units.temperature(d.min)}° / ${store.units.temperature(d.max)}°"

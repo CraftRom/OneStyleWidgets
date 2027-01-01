@@ -62,7 +62,7 @@ class ScreenTest {
         a.find(R.string.sec_widgets); a.shot("main")
     }
 
-    @Test fun details() { Robolectric.buildActivity(WeatherActivity::class.java).setup().get().shot("details") }
+    @Test fun details() { Robolectric.buildActivity(WeatherActivity::class.java).setup().get().run { assertTrue(window.decorView.all().any { (it as? TextView)?.text?.toString() == "Середа" }); shot("details") } }
 
     @Test fun config() {
         for ((i, kind) in Kind.entries.withIndex()) {
