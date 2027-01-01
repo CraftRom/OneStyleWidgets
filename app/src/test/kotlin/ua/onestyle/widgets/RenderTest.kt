@@ -434,6 +434,61 @@ class RenderTest {
         assertTrue(ua.onestyle.widgets.widget.WidgetUpdater.sizes(android.os.Bundle()).isEmpty())
     }
 
+    /**
+     * Як про розмір віджета повідомляють лаунчери: усі розміри (Launcher3 — Pixel, Nothing, Motorola, Sony, LineageOS),
+     * комірки 70n−30 і розтягування без меж (One UI), лише межі, лише мінімум або взагалі нічого (старіші та спрощені),
+     * а під час розтягування — ще попередній розмір. Хай там як, увесь вміст має бути на віджеті й у його межах.
+     */
+    @Test @Config(sdk = [34], qualifiers = UK) fun launcherSizes() {
+        class Launcher(val name: String, val w: Int, val h: Int, val sizes: List<SizeF> = emptyList(), val min: SizeF? = null, val max: SizeF? = null)
+        fun s(w: Int, h: Int) = SizeF(w.toFloat(), h.toFloat())
+        val all = listOf(
+            Launcher("Launcher3 4x2", 348, 184, listOf(s(348, 184), s(640, 120)), s(348, 120), s(640, 184)),
+            Launcher("Launcher3 5x1", 372, 82, listOf(s(372, 82), s(690, 64)), s(372, 64), s(690, 82)),
+            Launcher("Launcher3 2x2", 162, 184, listOf(s(162, 184), s(300, 120)), s(162, 120), s(300, 184)),
+            Launcher("One UI 3x1", 264, 92, listOf(s(264, 92)), s(180, 40), s(264, 92)),
+            Launcher("One UI 4x3, планшет", 470, 310, listOf(s(470, 310)), s(450, 290), s(480, 330)),
+            Launcher("One UI, на весь планшет", 900, 560, listOf(s(900, 560)), s(600, 440), s(900, 560)),
+            Launcher("лише межі", 344, 168, min = s(344, 96), max = s(620, 168)),
+            Launcher("лише мінімум", 352, 190, min = s(340, 180)),
+            Launcher("нічого не повідомляє", 360, 200),
+            Launcher("нічого, вузький", 150, 150),
+            Launcher("ще старий розмір", 180, 100, listOf(s(348, 184)), s(348, 184), s(348, 184)),
+            Launcher("розкладений", 410, 260, listOf(s(360, 200), s(410, 260), s(700, 180), s(820, 200)), s(360, 180), s(820, 260)),
+        )
+        val bad = mutableListOf<String>()
+        for (l in all) {
+            val b = android.os.Bundle()
+            if (l.sizes.isNotEmpty()) b.putParcelableArrayList("appWidgetSizes", ArrayList(l.sizes))
+            l.min?.let { b.putInt("appWidgetMinWidth", it.width.toInt()); b.putInt("appWidgetMinHeight", it.height.toInt()) }
+            l.max?.let { b.putInt("appWidgetMaxWidth", it.width.toInt()); b.putInt("appWidgetMaxHeight", it.height.toInt()) }
+            val sizes = ua.onestyle.widgets.widget.WidgetUpdater.sizes(b); val w = (l.w * DENSITY).toInt(); val h = (l.h * DENSITY).toInt()
+            for (kind in Kind.entries) for (style in kind.styles) for (scale in ua.onestyle.widgets.data.Scale.entries) {
+                val views = WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style, scale = scale, showIcon = true), sizes)
+                val picked = RemoteViews::class.java.getDeclaredMethod("getRemoteViewsToApply", android.content.Context::class.java, SizeF::class.java)
+                    .apply { isAccessible = true }.invoke(views, app, s(l.w, l.h)) as RemoteViews
+                val root = host.inflate(picked, w, h); host.redraw(root, w, h)
+                val name = "${l.name} $kind $style $scale"
+                val seen = root.seen().map { it.lowercase() }
+                if (kind != Kind.WEATHER && !seen.containsAll(listOf("15", "42"))) bad += "$name: немає часу, $seen"
+                if (kind != Kind.CLOCK && seen.none { "18" in it }) bad += "$name: немає температури, $seen"
+                fun walk(v: View, x: Int, y: Int, from: Int, to: Int) {
+                    val a = maxOf(from, x + v.left); val b = minOf(to, x + v.left + v.width)
+                    if (v.visibility != View.VISIBLE || a >= b) return                     // сховане або відсунуте за край навмисно
+                    if (v is android.view.ViewGroup) (0 until v.childCount).forEach { walk(v.getChildAt(it), x + v.left, y + v.top, a, b) }
+                    else if (v is android.widget.TextView && Color.alpha(v.currentTextColor) > 0 && v.text.isNotBlank()) {
+                        // Завеликий текст не вилазить, а стискається разом зі своїм view: звіряємо з місцем, якого він потребує
+                        val needW = v.layout.getLineWidth(0) + v.compoundPaddingLeft + v.compoundPaddingRight; val needH = v.layout.height + v.compoundPaddingTop + v.compoundPaddingBottom
+                        if (x + v.left < 0 || x + v.left + needW > w + 1 || y + v.top < 0 || y + v.top + needH > h + 2 || v.layout.getEllipsisCount(0) > 0)
+                            bad += "$name: «${v.text}» не вмістився: ${x + v.left}+${needW.toInt()} із $w, ${y + v.top}+$needH із $h"
+                    }
+                }
+                walk(root, 0, 0, 0, w)
+            }
+        }
+        assertTrue(bad.size.toString() + "\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
     @Test fun redFirst() {
         fun red(s: String) = (WidgetRenderer.redFirst(s) as android.text.Spanned).let { t -> t.getSpans(0, s.length, Any::class.java).map { t.getSpanStart(it) } }
         assertEquals(listOf(0), red("21")); assertEquals(listOf(1), red("-12")); assertEquals(listOf(0), red("5"))
