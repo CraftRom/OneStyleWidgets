@@ -267,6 +267,8 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         RedDigit.clockFormat(v, R.id.clock_hour, if (config.hours == Hours.H24) "HH" else twelve, if (config.hours == Hours.H12) twelve else "HH", family)
         RedDigit.clockFormat(v, R.id.clock_minute, "mm", family)
         if (!classic) v.setTextViewText(R.id.clock_colon, RedDigit.styled(":", family))
+        // Лаунчер накладає оновлення на вже намальований віджет, тож попередню накладку прибираємо завжди
+        v.removeAllViews(R.id.hour_digits)
         val painted = config.redOne && !config.style.ownColors &&
             redDigit.apply(v, look.main, look.spacing, config.hours, zero12 = classic, main)
         if (painted) v.setColor(R.id.clock_hour, "setTextColor", R.color.w_shadow_only)

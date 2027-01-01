@@ -303,6 +303,21 @@ class RenderTest {
         }
     }
 
+    /** Лаунчер накладає нові RemoteViews на вже намальований віджет: від попередніх налаштувань не повинно лишитися нічого. */
+    @Test @Config(sdk = [36], qualifiers = UK) fun settingsReplaceEachOther() {
+        for (kind in Kind.entries) {
+            val configs = kind.styles.flatMap { s -> listOf(WidgetConfig(s), WidgetConfig(s, redOne = false), WidgetConfig(s, simple = true), WidgetConfig(s, hours = Hours.H12, showIcon = true), WidgetConfig(s, theme = Theme.DARK), WidgetConfig(s, theme = Theme.LIGHT, simple = true)) }
+            fun render(c: WidgetConfig, size: SizeF) = WidgetRenderer(app, view()).render(kind, 1, c, size)
+            val big = SizeF(343f, 200f); val low = SizeF(343f, 60f)
+            for ((from, to) in configs.flatMap { a -> configs.map { a to it } }.filter { (a, b) -> a != b && render(a, big).layoutId == render(b, big).layoutId }) for ((s1, s2) in listOf(big to big, low to big, big to low)) {
+                val fresh = host.draw(render(to, s2), 900, 525).pixels()
+                val v = host.inflate(render(from, s1), 900, 525); host.redraw(v, 900, 525)
+                render(to, s2).reapply(host.activity, v); idle()
+                assertTrue("$kind: $from → $to, $s1 → $s2", host.redraw(v, 900, 525).pixels().contentEquals(fresh))
+            }
+        }
+    }
+
     /** Режим сумісності: жодної вкладеної розкладки й жодного набору розмірів — лише прості написи, і всі видимі. */
     @Test @Config(sdk = [31, 36], qualifiers = UK) fun simpleMode() {
         org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi")

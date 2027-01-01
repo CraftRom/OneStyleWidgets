@@ -31,7 +31,6 @@ class RedDigit(private val context: Context, private val type: Type) {
      * Повертає false, якщо пофарбувати не можна: тоді години лишаються звичайними.
      */
     fun apply(v: RemoteViews, clockDp: Float, spacing: Float, hours: Hours, zero12: Boolean, main: Int): Boolean {
-        v.removeAllViews(R.id.hour_digits)
         val family = type.clockFamily ?: return false
         val o = RemoteViews(context.packageName, R.layout.hour_digits)
         for (id in CLOCKS + R.id.zero + ONE + TWO + PUSH) {
