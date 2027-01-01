@@ -93,6 +93,9 @@ class Updater internal constructor(
     /** Новіші за встановлену, від найновішої: зміни показуємо й за пропущені версії. */
     fun newer(s: UpdateState = state.value) = s.releases.filter { !it.isPrerelease && it.versionCode > installedCode }
 
+    /** Випуск, який зараз стоїть: його зміни показуємо, коли новіших немає. */
+    fun current(s: UpdateState = state.value) = s.releases.firstOrNull { it.versionCode.toLong() == installedCode }
+
     var isAutomatic: Boolean
         get() = prefs.getBoolean("auto", true)
         set(v) = prefs.edit { putBoolean("auto", v) }

@@ -80,7 +80,7 @@ class UpdateTest {
     @After fun tearDown() { gate.countDown(); server.stop(0); Updater.instance = null }
 
     private fun entry(tag: String, build: Int, pre: Boolean = false, url: String = "$base/files/a.apk") = """
-        {"tag_name":"$tag","prerelease":$pre,"draft":false,"body":"## [1]\n\n### 🚀 New Features\n\n- Update the app from the app\n\n### 🐛 Bug Fixes\n\n- Keep the hours visible",
+        {"tag_name":"$tag","published_at":"2026-12-31T10:00:00Z","prerelease":$pre,"draft":false,"body":"## [1]\n\n### 🚀 New Features\n\n- Update the app from the app\n\n### 🐛 Bug Fixes\n\n- Keep the hours visible",
          "html_url":"https://github.com/x","assets":[{"name":"notes.txt"},{"name":"OneStyleWidgets-$tag-build$build.apk","size":${apk.size},"digest":"sha256:$digest","browser_download_url":"$url"}]}
     """.replace("\n\n", "\\n\\n")
 
@@ -254,33 +254,54 @@ class UpdateTest {
         Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }.save("screen/$name")
     }
 
-    @Test fun screens() {
+    @Test fun mainScreen() {
         Updater.instance = updater
-        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()      // сам перевіряє раз на добу
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = controller.get()      // сам перевіряє раз на добу
         idleStep(); idle()
-        assertTrue("${main.texts()}", main.texts().any { it == "Доступна версія 1.5.0" })
-        (main.find("Доступна версія").parent as View).performClick()
-        assertEquals(UpdateActivity::class.java.name, shadowOf(main).nextStartedActivity.component!!.className)
+        // Картка нагорі, одразу під назвою, і оновитися можна звідси ж
+        assertTrue("${a.texts()}", a.texts().take(3).contains("Доступна версія 1.5.0")); a.shot("update_main")
+        assertEquals(1, a.texts().count { it == "Оновити" })
+        a.find("Що нового").performClick()
+        assertEquals(UpdateActivity::class.java.name, shadowOf(a).nextStartedActivity.component!!.className)
+        shadowOf(app.packageManager).setCanRequestPackageInstalls(true); hold = true
+        a.find("Оновити").performClick(); idle()
+        assertEquals(UpdateStep.DOWNLOADING, updater.state.value.step)
+        assertTrue("${a.texts()}", a.texts().any { it.startsWith("Завантажено 0") })
+        controller.pause().stop().start().resume(); idle()                // екран перебудувався, завантаження триває
+        a.find("Скасувати").performClick(); idle()
+        assertEquals(UpdateStep.NONE, updater.state.value.step)
+    }
 
+    /** Новіших немає — картка внизу; перевірили кнопкою й знайшли — лишається на місці, а не тікає нагору. */
+    @Test fun askedCheckStaysInPlace() {
+        updater.isAutomatic = false; Updater.instance = updater
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle()
+        assertTrue("${a.texts()}", a.texts().take(3).none { "ерсія" in it }); a.shot("update_main_none")
+        a.find("Перевірити оновлення").performClick(); idleStep(); idle()
+        assertTrue("${a.texts()}", a.texts().take(3).none { "ерсія" in it } && a.texts().contains("Доступна версія 1.5.0"))
+    }
+
+    @Test fun updateScreen() {
+        Updater.instance = updater; updater.check(); idleStep()
         val controller = Robolectric.buildActivity(UpdateActivity::class.java).setup(); val a = controller.get(); idle()
-        assertTrue("${a.texts()}", a.texts().containsAll(listOf("Версія 1.4.1", "Доступна версія 1.5.0", "Що нового у 1.5.0", "• Update the app from the app")))
+        assertTrue("${a.texts()}", a.texts().containsAll(listOf("Доступна версія 1.5.0", "Що нового у 1.5.0", "• Update the app from the app")) && a.texts().any { it.startsWith("Зараз 1.4.1") })
         a.shot("update")
         // Дозволу ще немає: спершу налаштування, а після повернення завантаження йде саме
         shadowOf(app.packageManager).setCanRequestPackageInstalls(false)
-        a.find("Завантажити й установити").performClick()
+        a.find("Оновити").performClick()
         assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, shadowOf(a).nextStartedActivity.action)
         assertEquals(UpdateStep.NONE, updater.state.value.step)
         controller.pause()
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true); hold = true
         controller.resume(); idle()
         assertEquals(UpdateStep.DOWNLOADING, updater.state.value.step)
-        assertTrue(a.texts().contains("Завантаження…")); a.shot("update_downloading")
+        assertTrue(a.texts().any { it.startsWith("Завантажено") }); a.shot("update_downloading")
         a.find("Скасувати").performClick(); idle()
         assertEquals(UpdateStep.NONE, updater.state.value.step)
 
         // Повернулися без дозволу: нічого не починаємо
         shadowOf(app.packageManager).setCanRequestPackageInstalls(false)
-        a.find("Завантажити й установити").performClick()
+        a.find("Оновити").performClick()
         controller.pause().resume(); idle()
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true); controller.pause().resume(); idle()
         assertEquals(UpdateStep.NONE, updater.state.value.step)
@@ -290,9 +311,10 @@ class UpdateTest {
         shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).longVersionCode = 1_050_007
         Updater.instance = updater; updater.check(); idleStep()
         val a = Robolectric.buildActivity(UpdateActivity::class.java).setup().get(); idle()
-        assertTrue("${a.texts()}", a.texts().contains("У вас остання версія")); a.shot("update_none")
+        // Нових немає: показуємо, що змінилося у встановленій
+        assertTrue("${a.texts()}", a.texts().containsAll(listOf("У вас остання версія", "Що нового у 1.5.0"))); a.shot("update_none")
         server.stop(0); a.find("Перевірити оновлення").performClick(); idleStep(); idle()
-        assertTrue("${a.texts()}", a.texts().contains(a.getString(R.string.net_error)))
-        assertFalse(a.texts().contains("У вас остання версія"))
+        assertTrue("${a.texts()}", a.texts().containsAll(listOf(a.getString(R.string.net_error), "Не вдалося перевірити оновлення", "Спробувати ще раз")))
+        assertFalse(a.texts().contains("У вас остання версія")); a.shot("update_error")
     }
 }

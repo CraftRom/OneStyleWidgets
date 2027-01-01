@@ -3,6 +3,7 @@ package ua.onestyle.widgets.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -28,19 +29,22 @@ class Form(private val activity: AppCompatActivity) {
     init { activity.enableEdgeToEdge() }                 // однаковий вигляд на Android 12–14 і 15+
 
     private val refreshers = mutableListOf<() -> Unit>()
-    private val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+    /** Куди додаються рядки: увесь екран або картка, яку зараз наповнює [card]. */
+    private var box = root
 
     /** [header] лишається на місці під час прокручування, [footer] — внизу екрана. */
     fun show(header: View? = null, footer: View? = null) {
-        val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        header?.let { root.addView(it) }
-        val scroll = ScrollView(activity).apply { addView(box); clipToPadding = false }
-        box.setPadding(dp(20), dp(8), dp(20), dp(24))
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        footer?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(20), dp(8), dp(20), dp(8)) }) }
-        activity.setContentView(root)
+        val screen = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        header?.let { screen.addView(it) }
+        val scroll = ScrollView(activity).apply { addView(root); clipToPadding = false }
+        root.setPadding(dp(20), dp(8), dp(20), dp(24))
+        screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        footer?.let { screen.addView(it, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(20), dp(8), dp(20), dp(8)) }) }
+        activity.setContentView(screen)
         // Android 15+: вміст малюється під системними панелями
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(screen) { v, insets ->
             val i = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.updatePadding(i.left, i.top, i.right, i.bottom)
             WindowInsetsCompat.CONSUMED
@@ -50,7 +54,26 @@ class Form(private val activity: AppCompatActivity) {
     /** Перечитує значення всіх рядків. */
     fun refresh() = refreshers.forEach { it() }
 
-    fun clear() { box.removeAllViews(); refreshers.clear() }
+    fun clear() { root.removeAllViews(); refreshers.clear() }
+
+    /** Картка на тонованому тлі; наповнюється тими самими рядками, що й екран. */
+    fun card(color: Int = M.attr.colorSurfaceContainerHigh, content: () -> Unit): LinearLayout {
+        val card = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(activity.themeColor(color)) }
+        }
+        box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, dp(8)) })
+        into(card, content)
+        return card
+    }
+
+    /** Наповнює [target] замість екрана. */
+    fun into(target: LinearLayout, content: () -> Unit) {
+        val outer = box
+        box = target
+        try { content() } finally { box = outer }
+    }
 
     fun title(text: String) = text(text, M.attr.textAppearanceHeadlineSmall).apply { setPadding(0, dp(12), 0, dp(4)) }
 
@@ -105,8 +128,15 @@ class Form(private val activity: AppCompatActivity) {
 
     fun button(title: Int, tonal: Boolean = true, onClick: () -> Unit) = button(activity.getString(title), tonal, onClick)
 
-    fun button(title: String, tonal: Boolean = true, onClick: () -> Unit) {
-        val style = if (tonal) M.attr.materialButtonTonalStyle else M.attr.materialButtonOutlinedStyle
+    fun button(title: String, tonal: Boolean = true, onClick: () -> Unit) = button(title, if (tonal) M.attr.materialButtonTonalStyle else M.attr.materialButtonOutlinedStyle, onClick)
+
+    /** Головна дія екрана. */
+    fun mainButton(title: String, onClick: () -> Unit) = button(title, M.attr.materialButtonStyle, onClick)
+
+    /** Другорядна дія, схожа на посилання. */
+    fun textButton(title: Int, onClick: () -> Unit) = button(activity.getString(title), androidx.appcompat.R.attr.borderlessButtonStyle, onClick)
+
+    private fun button(title: String, style: Int, onClick: () -> Unit) {
         box.addView(MaterialButton(activity, null, style).apply { text = title; setOnClickListener { onClick() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
     }

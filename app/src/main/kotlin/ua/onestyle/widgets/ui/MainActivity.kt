@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import ua.onestyle.widgets.R
 import ua.onestyle.widgets.data.Kind
 import ua.onestyle.widgets.data.WidgetConfigStore
-import ua.onestyle.widgets.update.Updater
 import ua.onestyle.widgets.weather.WeatherScheduler
 import ua.onestyle.widgets.weather.WeatherStore
 import ua.onestyle.widgets.widget.WidgetUpdater
@@ -26,8 +25,8 @@ import ua.onestyle.widgets.widget.WidgetUpdater
 class MainActivity : AppCompatActivity() {
     private lateinit var form: Form
     private lateinit var weather: WeatherSettings
-    private lateinit var updater: Updater
-    private var offered: String? = null
+    private lateinit var panel: UpdatePanel
+    private var isOnTop = false
     private var watch: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +34,7 @@ class MainActivity : AppCompatActivity() {
         form = Form(this)
         weather = WeatherSettings(this, form) {}
         form.show()
-        updater = Updater.get(this)
+        panel = UpdatePanel(this, form, ::openUpdates)
     }
 
     /** Перелік віджетів міг змінитися, поки екран був у фоні. */
@@ -44,19 +43,22 @@ class MainActivity : AppCompatActivity() {
         WidgetUpdater.updateAll(this)
         // Оболонка могла скасувати фонову роботу: відкритий застосунок — гарантована нагода все відновити
         if (WidgetUpdater.hasWeather(this)) { WeatherScheduler.schedule(this); WeatherScheduler.catchUp(this) }
-        updater.checkIfDue()
+        panel.updater.checkIfDue()
         build()
-        // Перевірка може закінчитися вже на відкритому екрані
-        watch = lifecycleScope.launch { updater.state.collect { if (updater.newer(it).firstOrNull()?.version != offered) build() } }
+        // Перевірка може закінчитися вже на відкритому екрані: тоді картка переїжджає нагору
+        watch = lifecycleScope.launch { panel.updater.state.collect { if (panel.isUrgent(it) != isOnTop && !panel.isAsked) build(); panel.render(it) } }
     }
+
+    override fun onResume() { super.onResume(); panel.onResume() }
+    override fun onPause() { panel.onPause(); super.onPause() }
 
     override fun onStop() { watch?.cancel(); super.onStop() }
 
     private fun build() {
         form.clear()
         form.title(getString(R.string.app_name))
-        offered = updater.newer().firstOrNull()?.version
-        offered?.let { v -> form.row(getString(R.string.update_available, v), { getString(R.string.update_open) }, ::openUpdates) }
+        isOnTop = panel.isUrgent()
+        if (isOnTop) form.add(panel.view)
 
         val widgets = Kind.entries.flatMap { k -> WidgetUpdater.ids(this, k).map { k to it } }
         if (widgets.isNotEmpty()) {
@@ -78,7 +80,7 @@ class MainActivity : AppCompatActivity() {
         form.text(getString(oem.hint))
         if (oem.screens.isNotEmpty()) form.button(R.string.oem_button) { openFirst(oem.screens.map { Intent().setComponent(it) }) }
         form.button(R.string.oem_details, tonal = oem.screens.isEmpty()) { openFirst(emptyList()) }
-        form.row(R.string.updates, { getString(R.string.update_version, updater.version) }, ::openUpdates)
+        if (!isOnTop) { form.section(R.string.updates); form.add(panel.view) }
         form.liveText { getString(R.string.source, WeatherStore(this).source) }
     }
 

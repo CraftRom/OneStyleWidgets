@@ -2,11 +2,12 @@ package ua.onestyle.widgets.update
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 
 /** Випуск на GitHub. [sha256] — контрольна сума, яку GitHub рахує сам. */
 data class Release(
     val version: String, val versionCode: Int, val notes: String, val page: String,
-    val apkUrl: String, val size: Long, val sha256: String?, val isPrerelease: Boolean,
+    val apkUrl: String, val size: Long, val sha256: String?, val isPrerelease: Boolean, val publishedAt: Long = 0,
 ) {
     companion object {
         /** Довжину чисел обмежено, щоб вони вміщалися в Int. */
@@ -34,6 +35,7 @@ data class Release(
                     page = o.optString("html_url"), apkUrl = url, size = a.optLong("size"),
                     sha256 = a.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase(),
                     isPrerelease = o.optBoolean("prerelease"),
+                    publishedAt = runCatching { Instant.parse(o.optString("published_at")).toEpochMilli() }.getOrDefault(0),
                 )
             }
         }

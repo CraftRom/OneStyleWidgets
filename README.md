@@ -66,7 +66,7 @@ On HyperOS, One UI and ColorOS, weather updates may need autostart and unrestric
 
 ### Updates
 
-Open **App updates** at the bottom of the main screen. The app also checks once a day while it is open; you can turn this off there. Before installing, it verifies the checksum, version and signing key. The first time, Android asks you to allow installs from this app.
+A card at the top of the main screen shows a new version: tap **Update now**. To check yourself, use the card at the bottom. The app also checks once a day while it is open; you can turn this off under **Details**. Before installing, it verifies the checksum, version and signing key. The first time, Android asks you to allow installs from this app.
 
 ## Privacy
 
