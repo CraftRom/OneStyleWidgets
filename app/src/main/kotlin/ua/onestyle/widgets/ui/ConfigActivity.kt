@@ -47,6 +47,7 @@ class ConfigActivity : AppCompatActivity() {
         look(form)
         weather?.build()
         taps(form)
+        compatibility(form)
         val done = MaterialButton(this).apply { setText(R.string.done); setOnClickListener { finishConfig() } }
         form.show(header = preview, footer = done)
         drawPreview()
@@ -65,6 +66,13 @@ class ConfigActivity : AppCompatActivity() {
             form.switch(R.string.show_place, { config.showPlace }) { change(config.copy(showPlace = it)) }
             form.switch(R.string.show_updated, { config.showUpdated }) { change(config.copy(showUpdated = it)) }
         }
+    }
+
+    /** Внизу екрана: потрібно рідко, але тоді без цього ніяк. */
+    private fun compatibility(form: Form) {
+        form.section(R.string.sec_compat)
+        form.switch(R.string.simple, { config.simple }) { change(config.copy(simple = it)) }
+        form.text(getString(R.string.simple_hint), color = com.google.android.material.R.attr.colorOnSurfaceVariant)
     }
 
     private fun taps(form: Form) {

@@ -77,6 +77,8 @@ data class WidgetConfig(
     val showIcon: Boolean = false,
     val showPlace: Boolean = false,
     val showUpdated: Boolean = false,
+    /** Режим сумісності: лише прості написи без накладок — для лаунчерів, які складніше малюють із помилками. */
+    val simple: Boolean = false,
     val actions: Map<Zone, String> = emptyMap(),
 ) {
     fun action(zone: Zone) = actions[zone] ?: zone.default
@@ -97,6 +99,7 @@ class WidgetConfigStore(context: Context) {
             showIcon = prefs.getBoolean("$id.icon", d.showIcon),
             showPlace = prefs.getBoolean("$id.place", d.showPlace),
             showUpdated = prefs.getBoolean("$id.updated", d.showUpdated),
+            simple = prefs.getBoolean("$id.simple", d.simple),
             actions = Zone.entries.mapNotNull { z -> prefs.getString("$id.tap.$z", null)?.let { z to it } }.toMap(),
         )
     }
@@ -110,6 +113,7 @@ class WidgetConfigStore(context: Context) {
         putBoolean("$id.icon", c.showIcon)
         putBoolean("$id.place", c.showPlace)
         putBoolean("$id.updated", c.showUpdated)
+        putBoolean("$id.simple", c.simple)
         c.actions.forEach { (z, a) -> putString("$id.tap.$z", a) }
     }
 

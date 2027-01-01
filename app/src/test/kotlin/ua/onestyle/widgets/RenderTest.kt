@@ -303,6 +303,22 @@ class RenderTest {
         }
     }
 
+    /** Режим сумісності: жодної вкладеної розкладки й жодного набору розмірів — лише прості написи, і всі видимі. */
+    @Test @Config(sdk = [31, 36], qualifiers = UK) fun simpleMode() {
+        org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi")
+        val sizes = listOf(SizeF(343f, 200f), SizeF(700f, 160f))
+        for (kind in Kind.entries) for (style in kind.styles) {
+            val v = WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style, simple = true), sizes)
+            val picked = RemoteViews::class.java.getDeclaredMethod("getRemoteViewsToApply", android.content.Context::class.java, SizeF::class.java).apply { isAccessible = true }.invoke(v, app, SizeF(110f, 40f))
+            assertTrue("$kind $style: набір розмірів", picked === v)
+            val root = host.inflate(v, 900, 525); host.redraw(root, 900, 525)
+            for (id in listOf(R.id.hour_digits, R.id.date_months, R.id.day_names)) assertEquals("$kind $style", 0, root.findViewById<android.view.ViewGroup>(id)?.childCount ?: 0)
+            val seen = root.seen().map { it.lowercase() }
+            if (kind != Kind.WEATHER) assertTrue("$kind $style $seen", seen.containsAll(listOf("15", "42")))
+            assertTrue("$kind $style $seen", seen.any { "середа" in it || "ср" in it } && seen.any { "30" in it })
+        }
+    }
+
     /** Зміна місяця на HyperOS разом із назвами днів: «Четвер, 31 грудня» → «Пʼятниця, 1 січня» без нашого процесу. */
     @Test @Config(qualifiers = UK) fun weekdayAndMonthOnHyperOs() {
         org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi"); host.hyperOs = true; host.density = .94f

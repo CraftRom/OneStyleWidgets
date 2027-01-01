@@ -83,6 +83,9 @@
   <string name="pin_permission">Allow this app to add “Home screen shortcuts” and try again.\n\nOr add it yourself: long-press an empty spot on the home screen, open Widgets and find OneStyle Widgets. On some phones it is under “Android widgets”.</string>
   <string name="pin_manual">Add it yourself: long-press an empty spot on the home screen, open Widgets and find OneStyle Widgets.</string>
   <string name="pin_open">Permissions</string>
+  <string name="sec_compat">If the widget looks wrong</string>
+  <string name="simple">Compatibility mode</string>
+  <string name="simple_hint">Turn on if digits, the weekday or the date disappear or overlap. The widget then uses plain text only: no red digit in the clock, and weekdays as your language writes them.</string>
   <string name="done">Done</string>
   <string name="cancel">Cancel</string>
   <string name="save">Save</string>

@@ -2,6 +2,7 @@ package ua.onestyle.widgets.widget
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.provider.Settings
 import android.text.Layout
@@ -70,10 +71,15 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
      * оболонка розміру не повідомляє або віджет щойно розтягнули, а ми ще не перемалювали.
      */
     fun render(kind: Kind, id: Int, config: WidgetConfig, exact: List<SizeF> = emptyList()): RemoteViews =
-        RemoteViews((exact.take(MAX_VARIANTS - GRID.size) + GRID).distinct().associateWith { render(kind, id, config, it) })
+        if (config.simple && exact.isNotEmpty()) render(kind, id, config, simpleSize(exact)) else RemoteViews((exact.take(MAX_VARIANTS - GRID.size) + GRID).distinct().associateWith { render(kind, id, config, it) })
+
+    /** У режимі сумісності варіант один — під теперішню орієнтацію екрана. */
+    private fun simpleSize(sizes: List<SizeF>) = if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) sizes.maxBy { it.width } else sizes.minBy { it.width }
 
     /** Віджет під один конкретний розмір, dp. */
-    fun render(kind: Kind, id: Int, config: WidgetConfig, size: SizeF): RemoteViews {
+    fun render(kind: Kind, id: Int, settings: WidgetConfig, size: SizeF): RemoteViews {
+        // Контур увесь складається з накладок, тож у режимі сумісності замість нього — найближчий за кольором стиль
+        val config = if (settings.simple) settings.copy(redOne = settings.redOne && kind == Kind.WEATHER, style = if (settings.style == Style.OUTLINE) Style.YELLOW else settings.style) else settings
         val fit = fitter.fit(kind, config, size)
         val v = RemoteViews(context.packageName, layout(kind, config))
         sizes(v, kind, config, fit)
@@ -185,12 +191,12 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
 
     private fun dates(v: RemoteViews, kind: Kind, id: Int, config: WidgetConfig, fit: Fit, size: SizeF) {
         val tap = TapActions.pendingIntent(context, id, Zone.DATE, config.action(Zone.DATE))
-        val marks = if (config.style == Style.CLASSIC) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
+        val marks = if (config.style == Style.CLASSIC || config.simple) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
         val pattern = fitter.datePattern(kind, config.style, fit.form)
         val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(context, pattern, locale) }
         RedDigit.clockFormat(v, R.id.date_text, two, null)
         val hidden = kind != Kind.CLOCK && fit.form.oneRow
-        val switch = !hidden && (one != pattern || two != pattern)
+        val switch = !hidden && !config.simple && (one != pattern || two != pattern)
         val named = !hidden && marks != null && Weekday.isIn(pattern)
         v.setViewVisibility(R.id.date_text, if (hidden) View.GONE else if (switch || named) View.INVISIBLE else View.VISIBLE)
         v.setViewVisibility(R.id.date_months, if (switch || named) View.VISIBLE else View.GONE)
@@ -208,7 +214,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         v.addView(R.id.day_names, week(config, marks, "EEEE", true, fit, tap))
     }
 
-    private fun weekly(config: WidgetConfig) = fitter.weekday.isNeeded && config.style != Style.CLASSIC && locale.let { MonthName.formats(context, "d MMMM", it).toList().any { f -> f != "d MMMM" } || Type.isXiaomi }
+    private fun weekly(config: WidgetConfig) = !config.simple && fitter.weekday.isNeeded && config.style != Style.CLASSIC && locale.let { MonthName.formats(context, "d MMMM", it).toList().any { f -> f != "d MMMM" } || Type.isXiaomi }
 
     /** Сім готових написів — по одному на кожен із найближчих днів; видно той, чия мітка збіглася з сьогоднішньою. Див. Weekday. */
     private fun week(config: WidgetConfig, marks: Pair<String, List<String>>, pattern: String, isDay: Boolean, fit: Fit, tap: PendingIntent): RemoteViews {
