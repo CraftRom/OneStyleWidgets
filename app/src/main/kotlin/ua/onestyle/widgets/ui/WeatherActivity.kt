@@ -56,7 +56,7 @@ class WeatherActivity : AppCompatActivity() {
         }
         form.text(WeatherSettings.status(this, store), color = M.attr.colorOnSurfaceVariant).apply { setPadding(0, dp(16), 0, dp(4)) }
         form.button(R.string.refresh) { WeatherSettings.refresh(this) }
-        form.button(R.string.sec_weather, tonal = false) { startActivity(Intent(this, MainActivity::class.java)) }
+        form.button(R.string.sec_weather, tonal = false) { startActivity(Intent(this, MainActivity::class.java).addFlags(MainActivity.ONE_COPY)) }
         form.text(if (store.source == Provider.GOOGLE.title) GOOGLE_CREDIT else getString(R.string.source, store.source), color = M.attr.colorOnSurfaceVariant)
     }
 

@@ -31,6 +31,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Відкритий уперше з вікна встановлення, застосунок дістав би від іконки другу копію екрана поверх першої
+        if (!isTaskRoot && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) return finish()
         form = Form(this)
         weather = WeatherSettings(this, form) {}
         form.show()
@@ -72,7 +74,7 @@ class MainActivity : AppCompatActivity() {
         Kind.entries.forEach { k -> form.button(k.title) { pin(k) } }
 
         weather.build()
-        form.button(R.string.a_details, tonal = false) { startActivity(Intent(this, WeatherActivity::class.java)) }
+        form.button(R.string.a_details, tonal = false) { startActivity(Intent(this, WeatherActivity::class.java).addFlags(ONE_COPY)) }
 
         val oem = Oem.current
         form.section(R.string.sec_background)
@@ -105,6 +107,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal companion object {
+        /** Повернутися до вже відкритого екрана, а не класти поверх ще один такий самий. */
+        const val ONE_COPY = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+
         /** Скільки чекати на вікно лаунчера, мс. */
         private const val PIN_WAIT = 2_000L
 

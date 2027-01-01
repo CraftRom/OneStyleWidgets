@@ -151,6 +151,13 @@ class ScreenTest {
         } finally { Http.transport = real }
     }
 
+    /** Іконка поверх уже відкритого застосунку не створює другої копії екрана. */
+    @Test fun oneCopyOfMainScreen() {
+        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        fun open(intent: Intent, root: Boolean) = Robolectric.buildActivity(MainActivity::class.java, intent).also { shadowOf(it.get()).setIsTaskRoot(root) }.create().get().isFinishing
+        assertTrue(open(launch, root = false)); assertTrue(!open(launch, root = true)); assertTrue(!open(Intent(), root = false))
+    }
+
     /** «Скасувати» під час пошуку: результат, що прийшов пізніше, нічого не відкриває й нічого не міняє. */
     @Test fun cancelledSearch() {
         val real = Http.transport
