@@ -9,7 +9,6 @@
 не завантажує @font/… (у тестах і прев'ю всередині застосунку вони працюють, у лаунчері — ні).
 """
 import os
-import re
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../app/src/main/res/layout')
 for f in os.listdir(RES):
     if f.startswith(('w_', 'preview_', 'date_months_', 'outline_time', 'weekday')): os.remove(os.path.join(RES, f))
@@ -227,16 +226,42 @@ outline_time(Ctx(), 32)
 weekday()
 clock_widget(Ctx(), 'w_clock_outline', 'card', hollow=True)       # контур потребує суцільного фону
 
-# --- Прев'ю у списку віджетів: ті самі layout'и з прикладом даних і темною підкладкою
-for kind in ('clock', 'weather', 'wclock'):
-    x = open(os.path.join(RES, f'w_{kind}_wall.xml'), encoding='utf-8').read()
-    x = x.replace('android:id="@+id/widget_layout" ', 'android:id="@+id/widget_layout" android:background="@drawable/widget_bg_preview" android:gravity="center_vertical" ')
-    x = x.replace('android:padding="5dp"', 'android:padding="18dp"')
-    for id, text in (('temp', '18'), ('weather_des', '@string/preview_weather')):
-        x = x.replace(f'<TextView android:id="@+id/{id}" ', f'<TextView android:id="@+id/{id}" android:text="{text}" ')
-    # День і дата в прев'ю — готовий текст: назву дня з великої літери TextClock сам не напише
-    day = 'preview_day_month' if kind == 'clock' else 'preview_date'
-    x = re.sub(r'<TextClock (android:id="@\+id/(day_text|date_text)".*?)android:format12Hour="[^"]*" android:format24Hour="[^"]*" ',
-               lambda m: f'<TextView {m[1]}android:text="@string/{"preview_day" if m[2] == "day_text" else day}" ', x)
-    open(os.path.join(RES, f'preview_{kind}.xml'), 'w', encoding='utf-8').write(x)
+# Прев’ю у списку віджетів. Фіксований час узгоджено з датою і PNG для старих лаунчерів.
+# Звичайні TextView зберігають колір навіть там, де TextClock втрачає форматування.
+def preview_text(name, size, text, accent=False, display=False):
+    label = view(Ctx('Modern'), 'TextView', name, size, 'light', f'android:text="{text}" ', display)
+    return label.replace('#FFFFFFFF', '@color/w_red_one') if accent else label
+
+def preview_number(size, rest):
+    return group('preview_number', [
+        preview_text('preview_first', size, '1', accent=True, display=True),
+        preview_text('preview_rest', size, rest, display=True),
+    ], 'horizontal', 'android:layoutDirection="ltr" ')
+
+def preview(kind, rows):
+    name = os.path.join(RES, f'preview_{kind}.xml')
+    with open(name, 'w', encoding='utf-8') as out:
+        out.write('''<?xml version="1.0" encoding="utf-8"?>
+<!-- Згенеровано tools/make_layouts.py — не редагувати вручну -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="@drawable/widget_bg_preview" android:orientation="vertical"
+  android:gravity="center_vertical" android:paddingHorizontal="10dp" android:paddingVertical="4dp">
+''' + '\n'.join(rows) + '\n</LinearLayout>\n')
+
+preview('clock', [
+    preview_text('day_text', 27, '@string/preview_day', display=True),
+    preview_number(27, '5:42'),
+    preview_text('date_text', 11, '@string/preview_day_month'),
+])
+preview('weather', [
+    preview_number(39, '8°'),
+    preview_text('weather_des', 16, '@string/preview_weather'),
+    preview_text('date_text', 10, '@string/preview_date'),
+])
+preview('wclock', [
+    preview_text('date_text', 11, '@string/preview_date'),
+    preview_text('weather_des', 16, '@string/preview_weather_temp'),
+    preview_number(38, '5:42'),
+])
 print(sum(f.startswith('w_') for f in os.listdir(RES)), 'layouts')

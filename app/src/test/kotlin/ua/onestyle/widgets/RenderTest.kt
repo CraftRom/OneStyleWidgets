@@ -530,8 +530,39 @@ class RenderTest {
         assertTrue(bad.size.toString() + "\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
+    @Test fun referenceAccentColors() {
+        for (style in listOf(Style.CLASSIC, Style.V2, Style.V3)) {
+            val expected = if (style == Style.CLASSIC) 0xFFEB0028.toInt() else 0xFFC41442.toInt()
+            for (kind in listOf(Kind.WEATHER, Kind.WEATHER_CLOCK)) {
+                val views = WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style, hours = Hours.H24), SizeF(380f, 220f))
+                assertTrue("$style $kind", expected in host.draw(views, 998, 578).pixels())
+            }
+        }
+    }
+
+    @Test fun pickerPreviews() {
+        for (layout in listOf(R.layout.preview_clock, R.layout.preview_weather, R.layout.preview_wclock)) {
+            val root = host.inflate(RemoteViews(app.packageName, layout))
+            root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            assertTrue("preview $layout", root.measuredWidth <= 180 * DENSITY && root.measuredHeight <= 110 * DENSITY)
+            assertEquals(app.getColor(R.color.w_red_one), root.findViewById<android.widget.TextView>(R.id.preview_first).currentTextColor)
+            if (layout == R.layout.preview_wclock)
+                assertTrue(root.findViewById<android.widget.TextView>(R.id.weather_des).text.endsWith("18°"))
+        }
+    }
+
+    @Test fun originalRowSpacing() {
+        fun widget(kind: Kind, style: Style, height: Float) =
+            host.inflate(WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style), SizeF(400f, height)))
+        val tall = widget(Kind.WEATHER, Style.V3, 420f)
+        assertEquals(12, tall.findViewById<View>(R.id.weather_des).paddingTop)
+        assertEquals(12, tall.findViewById<View>(R.id.date_text).paddingTop)
+        assertEquals(5, widget(Kind.WEATHER, Style.V3, 220f).findViewById<View>(R.id.weather_des).paddingTop)
+        assertEquals(8, widget(Kind.WEATHER_CLOCK, Style.CLASSIC, 300f).findViewById<View>(R.id.weather).paddingTop)
+    }
+
     @Test fun redFirst() {
-        fun red(s: String) = (WidgetRenderer.redFirst(s) as android.text.Spanned).let { t -> t.getSpans(0, s.length, Any::class.java).map { t.getSpanStart(it) } }
+        fun red(s: String) = (WidgetRenderer.redFirst(s, app.getColor(R.color.w_red_one)) as android.text.Spanned).let { t -> t.getSpans(0, s.length, Any::class.java).map { t.getSpanStart(it) } }
         assertEquals(listOf(0), red("21")); assertEquals(listOf(1), red("-12")); assertEquals(listOf(0), red("5"))
     }
 

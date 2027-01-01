@@ -26,11 +26,11 @@ import ua.onestyle.widgets.data.Hours
  */
 class RedDigit(private val context: Context, private val type: Type) {
     /**
-     * [hours] — вибраний формат; [zero12] — чи є нуль спереду у 12-годинному; [main] — колір решти цифр.
+     * [hours] — вибраний формат; [classic] — чи є нуль спереду у 12-годинному; [main] — колір решти цифр.
      * Для «Як у системі» обидва формати віддаємо одразу, як і в самих годин: перемикає їх система, а не ми.
      * Повертає false, якщо пофарбувати не можна: тоді години лишаються звичайними.
      */
-    fun apply(v: RemoteViews, clockDp: Float, spacing: Float, hours: Hours, zero12: Boolean, main: Int): Boolean {
+    fun apply(v: RemoteViews, clockDp: Float, spacing: Float, hours: Hours, classic: Boolean, main: Int): Boolean {
         val family = type.clockFamily ?: return false
         val o = RemoteViews(context.packageName, R.layout.hour_digits)
         for (id in CLOCKS + R.id.zero + ONE + TWO + PUSH) {
@@ -40,11 +40,15 @@ class RedDigit(private val context: Context, private val type: Type) {
         val h12 = if (hours == Hours.H24) "H" else "h"; val h24 = if (hours == Hours.H12) "h" else "H"
         for (id in CLOCKS) clockFormat(o, id, h12, h24, family)
         // Пробіл, а не порожній рядок: порожній формат TextClock може замінити своїм
-        clockFormat(o, R.id.zero, if (hours == Hours.H24 || zero12) "0" else " ", if (hours == Hours.H12 && !zero12) " " else "0", family)
+        clockFormat(o, R.id.zero, if (hours == Hours.H24 || classic) "0" else " ", if (hours == Hours.H12 && !classic) " " else "0", family)
         if (family != Type.LIGHT) {
             for (id in ONE) o.setTextViewText(id, styled("0", family))
             for (id in TWO) o.setTextViewText(id, styled("00", family))
             for (id in PUSH) o.setTextViewText(id, styled("000:", family))
+        }
+        if (classic) {
+            o.setColor(R.id.first, "setTextColor", R.color.w_red_classic)
+            o.setColor(R.id.single, "setTextColor", R.color.w_red_classic)
         }
         for (id in listOf(R.id.zero, R.id.second)) o.setColor(id, "setTextColor", main)
         v.addView(R.id.hour_digits, o)

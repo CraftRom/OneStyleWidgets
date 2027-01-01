@@ -13,6 +13,7 @@
   <string name="preview_day_month">December 30</string>
   <string name="preview_date">Wednesday, December 30</string>
   <string name="preview_weather">Sunny</string>
+  <string name="preview_weather_temp">Sunny 18°</string>
   <string name="config_title">Widget settings</string>
   <string name="sec_look">Look</string>
   <string name="sec_weather">Weather (all widgets)</string>

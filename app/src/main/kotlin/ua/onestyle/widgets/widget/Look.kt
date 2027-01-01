@@ -224,11 +224,11 @@ class Fitter(context: Context, private val type: Type) {
             (Kind.CLOCK to "v2") to listOf(clock(144, 144, 48, 12, 110, TALL), clock(144, 144, 36, 8), clock(96, 96, 36, 8), clock(63, 63, 27, 9)),
             (Kind.CLOCK to "v3") to listOf(clock(138, 138, 48, 12, 63), clock(76, 76, 36, 8), clock(35, 35, 23, 4)),
             (Kind.WEATHER to "v2") to listOf(weather(230, 54, 36, 144, 12, 12, 110, TALL), weather(165, 36, 36, 96, 12, 0), weather(144, 48, 36, 63, 12, 0), weather(84, 27, 27, 48, 7, 0)),
-            (Kind.WEATHER to "v3") to listOf(weather(230, 54, 36, 144, 5, 5, 40), weather(118, 36, 36, 56, 12, 0), weather(44, 18, 16, 30, 3, 0)),
+            (Kind.WEATHER to "v3") to listOf(weather(230, 54, 36, 144, 12, 12, 110, TALL), weather(230, 54, 36, 144, 5, 5, 40), weather(118, 36, 36, 56, 12, 0), weather(44, 18, 16, 30, 3, 0)),
             (Kind.WEATHER to "classic") to listOf(Look(72f, 18f, des = 16f, degree = 45f, slogan = 30f, top = 6f, head = 35f, spacing = 0f), Look(43f, 14f, des = 12f, degree = 23f, slogan = 23f, spacing = 0f)),
-            (Kind.WEATHER_CLOCK to "v2") to listOf(wclock(36, 63, 165, 110, TALL), wclock(36, 54, 116).wide(), wclock(27, 36, 63).wide()),
-            (Kind.WEATHER_CLOCK to "v3") to listOf(wclock(42, 63, 165, 90).wide(), wclock(36, 56, 116).wide(), wclock(22, 26, 43).wide()),
-            (Kind.WEATHER_CLOCK to "classic") to listOf(Look(64f, 18f, des = 18f, top = 3f, head = 35f, spacing = 0f), Look(43f, 15f, des = 15f, spacing = 0f)),
+            (Kind.WEATHER_CLOCK to "v2") to listOf(wclock(36, 63, 165, 110, TALL), wclock(36, 54, 136).wide(), wclock(36, 54, 116).wide(), wclock(36, 48, 63).wide(), wclock(27, 36, 63).wide()),
+            (Kind.WEATHER_CLOCK to "v3") to listOf(wclock(42, 63, 165, 90).wide(), wclock(36, 56, 116).wide(), wclock(36, 48, 63).wide(), wclock(22, 26, 43).wide()),
+            (Kind.WEATHER_CLOCK to "classic") to listOf(Look(64f, 18f, des = 18f, desTop = 3f, top = 3f, head = 35f, spacing = 0f), Look(43f, 15f, des = 15f, spacing = 0f)),
         )
     }
 }
