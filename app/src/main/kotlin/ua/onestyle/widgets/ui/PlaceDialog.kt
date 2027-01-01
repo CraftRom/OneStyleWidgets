@@ -75,6 +75,7 @@ class PlaceDialog(private val activity: AppCompatActivity, private val onPick: (
                 async { attempt(GEOCODER_TIMEOUT) { systemSearch(query) } },
                 async { attempt { PlaceSearch.openMeteo(query, language) } },
             ).awaitAll()
+            if (!dialog.isShowing) return@launch                         // поки шукали, натиснули «Скасувати»
             button.isEnabled = true
             button.setText(R.string.search)
             val matches = PlaceSearch.combine(query, found[0], found[1], found[2])

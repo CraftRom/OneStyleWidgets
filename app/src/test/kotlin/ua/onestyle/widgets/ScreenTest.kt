@@ -151,6 +151,22 @@ class ScreenTest {
         } finally { Http.transport = real }
     }
 
+    /** «Скасувати» під час пошуку: результат, що прийшов пізніше, нічого не відкриває й нічого не міняє. */
+    @Test fun cancelledSearch() {
+        val real = Http.transport
+        Http.transport = { """[{"lat":"46.9758","lon":"31.9939","addresstype":"city","name":"Миколаїв","address":{"state":"Миколаївська область","country":"Україна"}}]""" }
+        try {
+            val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+            a.click(R.string.place)
+            val search = dialog()
+            search.window!!.decorView.all().filterIsInstance<EditText>().first().setText("Миколаїв")
+            search.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            search.getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); idle()
+            Thread.sleep(500); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
+            assertTrue(dialog() === search && !search.isShowing); assertEquals("Київ", WeatherStore(app).place!!.name)
+        } finally { Http.transport = real }
+    }
+
     /** Google без ключа не вмикається; з ключем стає провайдером одразу, стертий ключ повертає Open-Meteo. */
     @Test fun googleKey() {
         val store = WeatherStore(app)
