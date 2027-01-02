@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Згенеровано tools/make_layouts.py (date_months) — не редагувати вручну -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:layoutDirection="ltr">
+  <LinearLayout android:layout_width="4000dp" android:layout_height="wrap_content" android:layout_gravity="left" android:gravity="left">
+    <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+      <LinearLayout android:id="@+id/month_one_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+        <TextClock android:id="@+id/month_one_size" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="14dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:format12Hour="d MMMM" android:format24Hour="d MMMM" android:textAllCaps="true" android:importantForAccessibility="no" />
+        <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="80dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum" android:importantForAccessibility="no" android:format12Hour="dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd" android:format24Hour="dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd"/>
+      </LinearLayout>
+      <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignLeft="@id/month_one_box" android:layout_alignRight="@id/month_one_box">
+        <LinearLayout android:layout_width="4000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right" android:orientation="horizontal" android:baselineAligned="false">
+          <TextClock android:id="@+id/month_one" style="@style/Shadow.Halo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="14dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif" android:format12Hour="d MMMM" android:format24Hour="d MMMM" android:textAllCaps="true" />
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="80dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum" android:importantForAccessibility="no" android:text="00000000000000000000"/>
+          <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="80dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum" android:importantForAccessibility="no" android:format12Hour="d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d" android:format24Hour="d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d"/>
+        </LinearLayout>
+      </FrameLayout>
+    </RelativeLayout>
+  </LinearLayout>
+  <LinearLayout android:layout_width="4000dp" android:layout_height="wrap_content" android:layout_gravity="left" android:gravity="left">
+    <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+      <LinearLayout android:id="@+id/month_two_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+        <TextClock android:id="@+id/month_two_size" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="14dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:format12Hour="d MMMM" android:format24Hour="d MMMM" android:textAllCaps="true" android:importantForAccessibility="no" />
+        <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="80dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum" android:importantForAccessibility="no" android:format12Hour="dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd" android:format24Hour="dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd.dd"/>
+      </LinearLayout>
+      <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignLeft="@id/month_two_box" android:layout_alignRight="@id/month_two_box">
+        <LinearLayout android:layout_width="4000dp" android:layout_height="wrap_content" android:layout_gravity="right" android:gravity="right" android:orientation="horizontal" android:baselineAligned="false">
+          <TextClock android:id="@+id/month_two" style="@style/Shadow.Halo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="14dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif" android:format12Hour="d MMMM" android:format24Hour="d MMMM" android:textAllCaps="true" />
+          <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="80dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum" android:importantForAccessibility="no" android:format12Hour="d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d" android:format24Hour="d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d"/>
+        </LinearLayout>
+      </FrameLayout>
+    </RelativeLayout>
+  </LinearLayout>
+</FrameLayout>

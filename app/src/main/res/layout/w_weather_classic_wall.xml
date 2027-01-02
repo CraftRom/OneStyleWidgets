@@ -11,7 +11,7 @@
 <LinearLayout android:id="@+id/temperature" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:layoutDirection="ltr" >
 <TextView android:id="@+id/temp" style="@style/Shadow.Classic" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="48dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" />
 <TextView android:id="@+id/degree" style="@style/Shadow.Classic" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="48dp" android:textColor="#FFFFFFFF" android:fontFamily="sans-serif-light" android:text="°" />
-<ImageView android:id="@+id/weather_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center_vertical" android:src="@drawable/wx_clear_day" android:contentDescription="@null" android:visibility="gone"/>
+<FrameLayout android:id="@+id/icon_box" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center_vertical" android:visibility="gone"><ImageView android:id="@+id/icon_shadow" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:visibility="gone"/><ImageView android:id="@+id/weather_icon" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:src="@drawable/wx_clear_day"/></FrameLayout>
 </LinearLayout>
 </LinearLayout>
 <LinearLayout android:id="@+id/slogan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">

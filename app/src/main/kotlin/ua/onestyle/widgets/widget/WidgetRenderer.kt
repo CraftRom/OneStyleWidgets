@@ -4,6 +4,10 @@ import android.app.LocaleManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Build
 import android.os.LocaleList
 import android.provider.Settings
@@ -47,8 +51,11 @@ private fun Context.inSystemLanguage(): Context {
     return createConfigurationContext(Configuration(resources.configuration).apply { setLocales(languages) })
 }
 
+/** На чому стоїть текст і яка під ним тінь; кожному варіанту відповідає свій набір layout'ів. */
+private enum class Surface(val shadow: Int) { WALL(R.color.w_shadow_dark), HALO(R.color.w_shadow_light), PLAIN(0), CARD(0) }
+
 /** Збирає RemoteViews. Використовує лише те, що є в кожному лаунчері: TextView, TextClock, ImageView, LinearLayout. */
-class WidgetRenderer(private val context: Context, private val data: WeatherView, clockFamilies: List<String>? = null, isPreview: Boolean = false) {
+class WidgetRenderer(private val context: Context, private val data: WeatherView, clockFamilies: List<String>? = null, private val isPreview: Boolean = false) {
     /**
      * Дату й день пише лаунчер, а він говорить мовою телефона. Застосунку ж у налаштуваннях Android можна вибрати іншу,
      * і тоді наші назви днів не збіглися б з його. У прев'ю всередині застосунку мова, навпаки, його власна.
@@ -131,9 +138,9 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         fun pad(id: Int, left: Float = 0f, top: Float = 0f, right: Float = 0f, bottom: Float = 0f) = v.setViewPadding(id, px(left), px(top), px(right), px(bottom))
         fun spacing(em: Float, vararg ids: Int) = ids.forEach { v.setFloat(it, "setLetterSpacing", em) }
         fun icon(size: Float, start: Float, end: Float) {
-            v.setViewLayoutWidth(R.id.weather_icon, size, TypedValue.COMPLEX_UNIT_DIP); v.setViewLayoutHeight(R.id.weather_icon, size, TypedValue.COMPLEX_UNIT_DIP)
-            v.setViewLayoutMargin(R.id.weather_icon, RemoteViews.MARGIN_START, start, TypedValue.COMPLEX_UNIT_DIP)
-            v.setViewLayoutMargin(R.id.weather_icon, RemoteViews.MARGIN_END, end, TypedValue.COMPLEX_UNIT_DIP)
+            v.setViewLayoutWidth(R.id.icon_box, size, TypedValue.COMPLEX_UNIT_DIP); v.setViewLayoutHeight(R.id.icon_box, size, TypedValue.COMPLEX_UNIT_DIP)
+            v.setViewLayoutMargin(R.id.icon_box, RemoteViews.MARGIN_START, start, TypedValue.COMPLEX_UNIT_DIP)
+            v.setViewLayoutMargin(R.id.icon_box, RemoteViews.MARGIN_END, end, TypedValue.COMPLEX_UNIT_DIP)
         }
         pad(R.id.widget_layout, fit.padX, fit.padY, fit.padX, fit.padY)
         v.setViewLayoutHeight(R.id.head, fit.extraTop, TypedValue.COMPLEX_UNIT_DIP)
@@ -265,21 +272,29 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
     // --- Час і дата: TextClock живе в лаунчері й не потребує ані будильників, ані служби --------
 
     private fun dates(v: RemoteViews, kind: Kind, config: WidgetConfig, fit: Fit, size: SizeF, tap: PendingIntent) {
-        val marks = if (config.style == Style.CLASSIC || config.simple) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
+        // Прев'ю живе недовго, тож досить сьогоднішньої назви: сім готових на вибір лише сповільнили б екран
+        fun named(format: String) = if (isPreview && !config.simple && config.style != Style.CLASSIC && fitter.weekday.isNeeded) fitter.weekday.literal(format, MonthName.today().dayOfWeek) else format
+        val marks = if (isPreview || config.style == Style.CLASSIC || config.simple) null else fitter.weekday.marks(size.width, context.resources.displayMetrics.density)
         val pattern = fitter.datePattern(kind, config.style, fit.form)
         val (one, two) = patterns.getOrPut(pattern) { MonthName.formats(launcher, pattern, locale) }
-        RedDigit.clockFormat(v, R.id.date_text, two, null)
+        RedDigit.clockFormat(v, R.id.date_text, named(two), null)
+        fun align(view: Int, format: String, size: Float) {
+            val first = named(format).trimStart('\'').take(1)
+            if (isPreview && first.isNotEmpty() && first[0].isUpperCase() && named(format) != format) v.setViewLayoutMargin(view, RemoteViews.MARGIN_LEFT, (Fitter.LEAD - type.lead(first, Type.LIGHT)) * size, TypedValue.COMPLEX_UNIT_DIP)
+        }
+        align(R.id.date_text, two, fit.look.date)
         val hidden = kind != Kind.CLOCK && fit.form.oneRow
-        val switch = !hidden && !config.simple && (one != pattern || two != pattern)
-        val named = !hidden && marks != null && Weekday.isIn(pattern)
-        v.setViewVisibility(R.id.date_text, if (hidden) View.GONE else if (switch || named) View.INVISIBLE else View.VISIBLE)
-        v.setViewVisibility(R.id.date_months, if (switch || named) View.VISIBLE else View.GONE)
+        val switch = !hidden && !isPreview && !config.simple && (one != pattern || two != pattern)
+        val hasDay = !hidden && marks != null && Weekday.isIn(pattern)
+        v.setViewVisibility(R.id.date_text, if (hidden) View.GONE else if (switch || hasDay) View.INVISIBLE else View.VISIBLE)
+        v.setViewVisibility(R.id.date_months, if (switch || hasDay) View.VISIBLE else View.GONE)
         v.removeAllViews(R.id.date_months)
-        if (named) v.addView(R.id.date_months, week(config, marks, pattern, false, fit, tap))
+        if (hasDay) v.addView(R.id.date_months, week(config, marks, pattern, false, fit, tap))
         else if (switch) v.addView(R.id.date_months, months(config, fit, one, two, tap))
         if (kind != Kind.CLOCK) return
         val day = if (config.style == Style.OUTLINE) OUTLINE_DAY + R.id.day_text else intArrayOf(R.id.day_text)
-        day.forEach { RedDigit.clockFormat(v, it, "EEEE", null) }
+        day.forEach { RedDigit.clockFormat(v, it, named("EEEE"), null) }
+        if (config.style != Style.OUTLINE) align(R.id.day_text, "EEEE", fit.look.day)
         v.removeAllViews(R.id.day_names)
         val over = marks != null && !fit.form.oneRow
         v.setViewVisibility(R.id.day_names, if (over) View.VISIBLE else View.GONE)
@@ -292,9 +307,11 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
 
     /** Сім готових написів — по одному на кожен із найближчих днів; видно той, чия мітка збіглася з сьогоднішньою. Див. Weekday. */
     private fun week(config: WidgetConfig, marks: Pair<String, List<String>>, pattern: String, isDay: Boolean, fit: Fit, tap: PendingIntent): RemoteViews {
-        val wall = config.theme.transparent && config.style != Style.OUTLINE
-        val layout = if (!isDay) { if (wall) R.layout.weekday_date_wall else R.layout.weekday_date_card } else if (config.style == Style.OUTLINE) R.layout.weekday_day_outline
-            else if (wall) R.layout.weekday_day_wall else R.layout.weekday_day_card
+        val layout = if (isDay && config.style == Style.OUTLINE) R.layout.weekday_day_outline else when (surface(config)) {
+            Surface.WALL -> if (isDay) R.layout.weekday_day_wall else R.layout.weekday_date_wall
+            Surface.HALO -> if (isDay) R.layout.weekday_day_halo else R.layout.weekday_date_halo
+            else -> if (isDay) R.layout.weekday_day_card else R.layout.weekday_date_card
+        }
         val texts = if (layout == R.layout.weekday_day_outline) WEEKDAY_OUTLINE + R.id.weekday_text else intArrayOf(R.id.weekday_text)
         val o = RemoteViews(context.packageName, R.layout.weekday)
         RedDigit.clockFormat(o, R.id.weekday_now, marks.first, null)
@@ -322,9 +339,12 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
 
     /** Дата з готовими назвами місяців: [one] лаунчер показує 1–9 числа, [two] — 10–31. Див. MonthName. */
     private fun months(config: WidgetConfig, fit: Fit, one: String, two: String, tap: PendingIntent): RemoteViews {
-        val wall = config.theme.transparent && config.style != Style.OUTLINE
-        val o = RemoteViews(context.packageName, if (config.style == Style.CLASSIC) { if (wall) R.layout.date_months_classic_wall else R.layout.date_months_classic_card }
-            else if (wall) R.layout.date_months_wall else R.layout.date_months_card)
+        val classic = config.style == Style.CLASSIC
+        val o = RemoteViews(context.packageName, when (surface(config)) {
+            Surface.WALL -> if (classic) R.layout.date_months_classic_wall else R.layout.date_months_wall
+            Surface.HALO -> if (classic) R.layout.date_months_classic_halo else R.layout.date_months_halo
+            else -> if (classic) R.layout.date_months_classic_card else R.layout.date_months_card
+        })
         for ((id, format) in listOf(R.id.month_one to one, R.id.month_one_size to one, R.id.month_two to two, R.id.month_two_size to two)) {
             o.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, fit.look.date)
             o.setViewPadding(id, 0, px(fit.look.dateTop), 0, 0)
@@ -379,14 +399,32 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         }
     }
 
+    private val shadows = HashMap<Pair<Int, Surface>, Bitmap>()
+
+    /** Розмитий силует іконки. Один на всі розміри віджета, тож у пакеті для лаунчера він теж один. */
+    private fun iconShadow(icon: Int, surface: Surface) = shadows.getOrPut(icon to surface) {
+        val silhouette = Bitmap.createBitmap(SHADOW_SIZE, SHADOW_SIZE, Bitmap.Config.ARGB_8888)
+        // mutate: власний кеш вектора, інакше наш великий силует потрапив би в кеш самої іконки
+        context.getDrawable(icon)?.mutate()?.run { setBounds(0, 0, SHADOW_SIZE, SHADOW_SIZE); draw(Canvas(silhouette)) }
+        val offset = IntArray(2)
+        val blurred = silhouette.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(SHADOW_SIZE * .07f, BlurMaskFilter.Blur.NORMAL) }, offset)
+        Bitmap.createBitmap(SHADOW_SIZE, SHADOW_SIZE, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawBitmap(blurred, offset[0].toFloat(), offset[1] + (if (surface == Surface.WALL) SHADOW_SIZE * .03f else 0f), Paint().apply { color = context.getColor(surface.shadow) })
+        }
+    }
+
     // --- Погода --------------------------------------------------------------------------------
 
     private fun weather(v: RemoteViews, kind: Kind, config: WidgetConfig, fit: Fit) {
         val w = data.weather
         val slogan1 = context.getString(R.string.slogan1)
         val slogan2 = context.getString(R.string.slogan2)
-        v.setViewVisibility(R.id.weather_icon, if (w != null && config.showIcon) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.icon_box, if (w != null && config.showIcon) View.VISIBLE else View.GONE)
         if (w != null) v.setImageViewResource(R.id.weather_icon, w.condition.icon(w.isDay))
+        val surface = surface(config)
+        val shadow = if (w != null && config.showIcon && surface.shadow != 0) iconShadow(w.condition.icon(w.isDay), surface) else null
+        v.setViewVisibility(R.id.icon_shadow, if (shadow != null) View.VISIBLE else View.GONE)
+        if (shadow != null) v.setImageViewBitmap(R.id.icon_shadow, shadow)
 
         if (kind == Kind.WEATHER) {
             // Немає даних — показуємо напис замість температури, як в оригіналі
@@ -469,19 +507,43 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
             Kind.WEATHER_CLOCK to CLOCK_IDS + R.id.weather_des,
         )
 
+        private const val SHADOW_SIZE = 96                      // px
         private const val ICON_EDGE = 1.9f / 24                 // порожнє поле всередині іконки погоди
         private const val OLD = 6 * 3_600_000L
         private const val MAX_VARIANTS = 16                     // більше RemoteViews не приймає
         internal val GRID = listOf(110f, 180f, 260f, 340f).flatMap { w -> listOf(40f, 100f, 170f).map { SizeF(w, it) } }
 
         internal fun layout(kind: Kind, config: WidgetConfig): Int {
-            val wall = config.theme.transparent
             val classic = config.style == Style.CLASSIC
-            return when (kind) {
-                Kind.CLOCK -> if (config.style == Style.OUTLINE) R.layout.w_clock_outline else if (wall) R.layout.w_clock_wall else R.layout.w_clock_card
-                Kind.WEATHER -> if (classic) { if (wall) R.layout.w_weather_classic_wall else R.layout.w_weather_classic_card } else if (wall) R.layout.w_weather_wall else R.layout.w_weather_card
-                Kind.WEATHER_CLOCK -> if (classic) { if (wall) R.layout.w_wclock_classic_wall else R.layout.w_wclock_classic_card } else if (wall) R.layout.w_wclock_wall else R.layout.w_wclock_card
+            val surface = surface(config)
+            return if (kind == Kind.CLOCK && config.style == Style.OUTLINE) R.layout.w_clock_outline else when (kind) {
+                Kind.CLOCK -> when (surface) {
+                    Surface.WALL -> R.layout.w_clock_wall
+                    Surface.HALO -> R.layout.w_clock_halo
+                    Surface.PLAIN -> R.layout.w_clock_plain
+                    Surface.CARD -> R.layout.w_clock_card
+                }
+                Kind.WEATHER -> when (surface) {
+                    Surface.WALL -> if (classic) R.layout.w_weather_classic_wall else R.layout.w_weather_wall
+                    Surface.HALO -> if (classic) R.layout.w_weather_classic_halo else R.layout.w_weather_halo
+                    Surface.PLAIN -> if (classic) R.layout.w_weather_classic_plain else R.layout.w_weather_plain
+                    Surface.CARD -> if (classic) R.layout.w_weather_classic_card else R.layout.w_weather_card
+                }
+                Kind.WEATHER_CLOCK -> when (surface) {
+                    Surface.WALL -> if (classic) R.layout.w_wclock_classic_wall else R.layout.w_wclock_wall
+                    Surface.HALO -> if (classic) R.layout.w_wclock_classic_halo else R.layout.w_wclock_halo
+                    Surface.PLAIN -> if (classic) R.layout.w_wclock_classic_plain else R.layout.w_wclock_plain
+                    Surface.CARD -> if (classic) R.layout.w_wclock_classic_card else R.layout.w_wclock_card
+                }
             }
+        }
+
+        /** Темному тексту потрібен світлий ореол: темна тінь його лише розмила б. На підкладці текст читається й так. */
+        private fun surface(config: WidgetConfig) = when {
+            !config.theme.transparent || config.style == Style.OUTLINE -> Surface.CARD
+            !config.shadow -> Surface.PLAIN
+            config.theme == Theme.WALLPAPER_DARK && !config.style.ownColors -> Surface.HALO
+            else -> Surface.WALL
         }
 
         /** Те саме правило, що й для годин: червона перша цифра. Відтінок — як у коді оригіналу. */

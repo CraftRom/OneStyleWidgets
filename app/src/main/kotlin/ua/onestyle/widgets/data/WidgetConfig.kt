@@ -6,10 +6,10 @@ import androidx.core.content.edit
 import ua.onestyle.widgets.R
 
 /** Три віджети оригіналу. [key] — перша частина ключа в Layouts.table. */
-enum class Kind(val key: String, val title: Int) {
-    CLOCK("clock", R.string.w_clock),
-    WEATHER("weather", R.string.w_weather),
-    WEATHER_CLOCK("wclock", R.string.w_wclock);
+enum class Kind(val key: String, val title: Int, val description: Int) {
+    CLOCK("clock", R.string.w_clock, R.string.desc_clock),
+    WEATHER("weather", R.string.w_weather, R.string.desc_weather),
+    WEATHER_CLOCK("wclock", R.string.w_wclock, R.string.desc_wclock);
 
     val styles: List<Style>
         get() = if (this == CLOCK) listOf(Style.V3, Style.V2, Style.OUTLINE, Style.YELLOW) else listOf(Style.V3, Style.V2, Style.CLASSIC)
@@ -77,6 +77,8 @@ data class WidgetConfig(
     val showIcon: Boolean = false,
     val showPlace: Boolean = false,
     val showUpdated: Boolean = false,
+    /** Легка тінь під текстом та іконкою; потрібна лише без підкладки. */
+    val shadow: Boolean = true,
     /** Режим сумісності: лише прості написи без накладок — для лаунчерів, які складніше малюють із помилками. */
     val simple: Boolean = false,
     val actions: Map<Zone, String> = emptyMap(),
@@ -99,6 +101,7 @@ class WidgetConfigStore(context: Context) {
             showIcon = prefs.getBoolean("$id.icon", d.showIcon),
             showPlace = prefs.getBoolean("$id.place", d.showPlace),
             showUpdated = prefs.getBoolean("$id.updated", d.showUpdated),
+            shadow = prefs.getBoolean("$id.shadow", d.shadow),
             simple = prefs.getBoolean("$id.simple", d.simple),
             actions = Zone.entries.mapNotNull { z -> prefs.getString("$id.tap.$z", null)?.let { z to it } }.toMap(),
         )
@@ -115,6 +118,7 @@ class WidgetConfigStore(context: Context) {
         putBoolean("$id.icon", c.showIcon)
         putBoolean("$id.place", c.showPlace)
         putBoolean("$id.updated", c.showUpdated)
+        putBoolean("$id.shadow", c.shadow)
         putBoolean("$id.simple", c.simple)
         Zone.entries.forEach { z -> putString("$id.tap.$z", c.actions[z]) }
     }

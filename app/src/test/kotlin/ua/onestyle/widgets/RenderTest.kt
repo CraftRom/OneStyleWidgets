@@ -335,6 +335,23 @@ class RenderTest {
         }
     }
 
+    /** Тінь: лише в прозорих темах, темна під світлим текстом і світла під темним; іконка має свою. Вимкнули — немає ніде. */
+    @Test @Config(sdk = [31, 36], qualifiers = UK) fun shadows() {
+        fun View.texts(): List<android.widget.TextView> = if (this is android.view.ViewGroup) (0 until childCount).flatMap { getChildAt(it).texts() } else listOfNotNull(this as? android.widget.TextView)
+        for (kind in Kind.entries) for (style in kind.styles) for (theme in Theme.entries) for (on in listOf(true, false)) {
+            val root = host.inflate(WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style, theme, shadow = on, showIcon = true), SizeF(343f, 200f)), 900, 525)
+            val name = "$kind $style $theme $on"; val wanted = on && theme.transparent && style != Style.OUTLINE
+            val colors = root.texts().filter { it.shadowRadius > 0 }.map { it.shadowColor }.distinct()
+            assertEquals(name, wanted, colors.isNotEmpty())
+            if (wanted) assertEquals(name, theme == Theme.WALLPAPER_DARK && !style.ownColors, Color.red(colors.single()) > 128)
+            if (kind != Kind.CLOCK) assertEquals(name, wanted, root.findViewById<View>(R.id.icon_shadow).isShown)
+        }
+        val p = android.os.Parcel.obtain()
+        WidgetRenderer(app, view()).render(Kind.WEATHER_CLOCK, 1, WidgetConfig(showIcon = true)).writeToParcel(p, 0)
+        assertTrue("${p.dataSize()}", p.dataSize() < 300_000)
+        for (t in listOf(Theme.WALLPAPER, Theme.WALLPAPER_DARK)) for (on in listOf(true, false)) shot("shadow_${t}_$on", Kind.WEATHER_CLOCK, WidgetConfig(theme = t, shadow = on, showIcon = true))
+    }
+
     /** Режим сумісності: жодної вкладеної розкладки й жодного набору розмірів — лише прості написи, і всі видимі. */
     @Test @Config(sdk = [31, 36], qualifiers = UK) fun simpleMode() {
         org.robolectric.shadows.ShadowBuild.setManufacturer("Xiaomi")

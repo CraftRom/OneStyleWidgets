@@ -2,8 +2,10 @@
 """Генерує layout'и віджетів і прев'ю. Тут лише структура, шрифти й тіні: кеглі та відступи під
 справжній розмір віджета рахує код (widget/Look.kt), тож змінюйте їх там.
 
-  wall — прозорий фон поверх шпалер, тінь під текстом (як в оригіналі)
-  card — заокруглена підкладка для інших тем, без тіні
+  wall  — прозорий фон поверх шпалер, темна тінь під світлим текстом
+  halo  — те саме для темного тексту: світлий ореол
+  plain — прозорий фон без тіні
+  card  — заокруглена підкладка для інших тем: текст і так читається
 
 Шрифти лише системні: RemoteViews відкриває layout у контексті CONTEXT_RESTRICTED, де TextView
 не завантажує @font/… (у тестах і прев'ю всередині застосунку вони працюють, у лаунчері — ні).
@@ -35,8 +37,10 @@ def group(id, kids, orient, extra=''):
     return f'<LinearLayout android:id="@+id/{id}" {WRAP} android:orientation="{orient}" {extra}>\n' + '\n'.join(kids) + '\n</LinearLayout>'
 
 def icon():
-    return ('<ImageView android:id="@+id/weather_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center_vertical" '
-            'android:src="@drawable/wx_clear_day" android:contentDescription="@null" android:visibility="gone"/>')
+    """Іконка, а під нею її тінь: картинка, яку малює WidgetRenderer, бо ImageView тіні не має."""
+    fill = 'android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no"'
+    return ('<FrameLayout android:id="@+id/icon_box" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center_vertical" android:visibility="gone">'
+            f'<ImageView android:id="@+id/icon_shadow" {fill} android:visibility="gone"/><ImageView android:id="@+id/weather_icon" {fill} android:src="@drawable/wx_clear_day"/></FrameLayout>')
 
 def outlined(html, id, box=''):
     """Контур: чотири жовті копії, зсунуті по діагоналях, а зверху літери кольору підкладки."""
@@ -178,7 +182,7 @@ def weekday():
   {text}
 </LinearLayout>
 ''')
-    for surface, shadow in (('wall', 'Modern'), ('card', None)):
+    for surface, shadow in (('wall', 'Modern'), ('halo', 'Halo'), ('card', None)):
         row(f'day_{surface}', clockview(Ctx(shadow), 'weekday_text', 32, 'light', 'EEEE', display=True))
         row(f'date_{surface}', clockview(Ctx(shadow), 'weekday_text', 14, 'light', 'EEEE, d MMMM'))
     row('day_outline', outlined(clockview(Ctx(), 'weekday_text', 32, 'light', 'EEEE', display=True), 'weekday_text', 'android:id="@+id/weekday_group" '))
@@ -213,13 +217,14 @@ def wclock_widget(c, name, surface, classic=False):
                 group('weather', [icon(), view(c, 'TextView', 'weather_des', 16, c.small, caps + 'android:ellipsize="end" ')], 'horizontal', 'android:gravity="center_vertical" '),
                 clock(c, 40, 'hh' if classic else 'h')], surface)
 
-for surface in ('wall', 'card'):
-    modern, classic = Ctx('Modern' if surface == 'wall' else None), Ctx('Classic' if surface == 'wall' else None, tight=False)
+for surface in ('wall', 'halo', 'plain', 'card'):
+    modern = Ctx({'wall': 'Modern', 'halo': 'Halo'}.get(surface)); classic = Ctx({'wall': 'Classic', 'halo': 'Halo'}.get(surface), tight=False)
     clock_widget(modern, f'w_clock_{surface}', surface)
     weather_widget(modern, f'w_weather_{surface}', surface)
     wclock_widget(modern, f'w_wclock_{surface}', surface)
     weather_widget(classic, f'w_weather_classic_{surface}', surface, True)
     wclock_widget(classic, f'w_wclock_classic_{surface}', surface, True)
+    if surface == 'plain': continue                              # накладки без тіні однакові з card
     date_months(modern, f'date_months_{surface}')
     date_months(classic, f'date_months_classic_{surface}', 'android:textAllCaps="true" ')
 outline_time(Ctx(), 32)
