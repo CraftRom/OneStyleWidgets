@@ -54,6 +54,8 @@
 - **The right town.** Search shows region, district and population, so places with the same name are easy to tell apart. Coordinates work too.
 - **Your own taps.** Time, date, weather and the empty area can each open the clock, the calendar, the weather, any app, or nothing.
 - **Updates from the app.** The app finds new releases on GitHub, shows what changed, then downloads and installs them.
+- **Readable on any wallpaper.** A light shadow sits under the text and the weather icon; you can turn it off.
+- **Live previews.** Every style and theme is shown before you choose it.
 - **Careful with the battery.** No permanent service, no exact alarms, no request while the data is fresh.
 
 ## Getting started
