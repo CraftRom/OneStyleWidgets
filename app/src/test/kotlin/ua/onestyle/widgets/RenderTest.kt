@@ -561,6 +561,46 @@ class RenderTest {
         assertEquals(8, widget(Kind.WEATHER_CLOCK, Style.CLASSIC, 300f).findViewById<View>(R.id.weather).paddingTop)
     }
 
+    /**
+     * Шрифт теми з іншою висотою рядка й іншими полями перед знаками не міняє відступів: базові лінії рядків стоять там само,
+     * що й зі стандартним, а перші знаки — на спільній лівій лінії.
+     */
+    @Test @Config(sdk = [31, 36], qualifiers = UK) fun marginsDoNotDependOnFont() {
+        @Suppress("UNCHECKED_CAST")
+        val map = android.graphics.Typeface::class.java.getDeclaredField("sSystemFontMap").apply { isAccessible = true }.get(null) as MutableMap<String, android.graphics.Typeface>
+        val real = map.toMap()
+        val own = System.getProperty("user.font")?.let { android.graphics.Typeface.createFromFile(it) }
+        class Row(val text: String, val baseline: Int, val left: Int)
+        fun rows(kind: Kind, style: Style, icon: Boolean): List<Row> {
+            val h = Host(); val root = h.inflate(WidgetRenderer(app, view()).render(kind, 1, WidgetConfig(style, showIcon = icon), SizeF(380f, 220f)), 998, 578); h.redraw(root, 998, 578)
+            if (own != null) h.redraw(root, 998, 578).save("font/margins_${kind}_${style}_$icon")
+            val out = mutableListOf<Row>()
+            fun walk(v: View, x: Int, y: Int, from: Int, to: Int) {
+                val a = maxOf(from, x + v.left); val b = minOf(to, x + v.left + v.width)
+                if (v.visibility != View.VISIBLE || a >= b) return
+                if (v is android.view.ViewGroup) (0 until v.childCount).forEach { walk(v.getChildAt(it), x + v.left, y + v.top, a, b) }
+                else if (v is android.widget.TextView && Color.alpha(v.currentTextColor) > 9 && v.text.isNotBlank() && v.text != ":" && v.text != "°" && v.height > 9) {
+                    val ink = android.graphics.Rect().also { v.paint.getTextBounds(v.text.toString(), 0, 1, it) }
+                    out += Row(v.text.toString(), y + v.top + v.baseline, x + v.left + ink.left)
+                }
+            }
+            walk(root, 0, 0, 0, 998); return out.sortedBy { it.baseline }
+        }
+        try {
+            for ((kind, style) in listOf(Kind.WEATHER_CLOCK to Style.V3, Kind.WEATHER_CLOCK to Style.V2, Kind.CLOCK to Style.V3, Kind.WEATHER to Style.V3)) {
+                map.putAll(real); val plain = rows(kind, style, false)
+                for (name in listOf("sans-serif", "sans-serif-light")) map[name] = own ?: real.getValue("serif")
+                val other = rows(kind, style, false)
+                if (own != null) { rows(kind, style, true); println("$kind $style: " + other.joinToString { "${it.text} ${it.left} ${it.baseline}" }) }
+                fun gaps(r: List<Row>) = r.map { it.baseline }.distinctBy { it / 12 }.zipWithNext { a, b -> b - a }
+                val a = gaps(plain); val b = gaps(other)
+                assertTrue("$kind $style: $a, з іншим шрифтом $b", a.size == b.size && a.zip(b).all { (x, y) -> kotlin.math.abs(x - y) <= 5 })
+                val left = other.groupBy { it.baseline / 12 }.values.map { r -> r.minOf { it.left } }
+                assertTrue("$kind $style, ліві краї: $left", left.max() - left.min() <= 9)
+            }
+        } finally { map.putAll(real) }
+    }
+
     @Test fun redFirst() {
         fun red(s: String) = (WidgetRenderer.redFirst(s, app.getColor(R.color.w_red_one)) as android.text.Spanned).let { t -> t.getSpans(0, s.length, Any::class.java).map { t.getSpanStart(it) } }
         assertEquals(listOf(0), red("21")); assertEquals(listOf(1), red("-12")); assertEquals(listOf(0), red("5"))

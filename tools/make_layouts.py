@@ -82,7 +82,7 @@ def time_rows():
     def row(id, edges):
         return (f'<FrameLayout {WRAP} {edges}><FrameLayout android:id="@+id/{id}" android:layout_width="2000dp" '
                 'android:layout_height="wrap_content" android:layout_gravity="left"/></FrameLayout>')
-    return f'''<RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layoutDirection="ltr">
+    return f'''<RelativeLayout android:id="@+id/time_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:layoutDirection="ltr">
 <TextClock android:id="@+id/time_switch" android:layout_width="wrap_content" android:layout_height="1px" android:singleLine="true" android:textSize="60dp" android:textColor="@android:color/transparent" android:fontFamily="sans-serif" android:importantForAccessibility="no" android:format12Hour="{SHUT}" android:format24Hour="{OPEN}"/>
 {row('time_24', 'android:layout_alignLeft="@id/time_switch" android:layout_alignRight="@id/time_switch"')}
 {row('time_12', 'android:layout_toRightOf="@id/time_switch" android:layout_alignParentRight="true"')}
@@ -90,7 +90,7 @@ def time_rows():
 
 def date_text(c, pattern, extra=''):
     """Дата; поверх неї MonthName за потреби додає date_months_*: там місяці вписано готовими словами."""
-    return (f'<RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content">' + clockview(c, 'date_text', 14, c.small, pattern, extra=extra) +
+    return (f'<RelativeLayout android:id="@+id/date_row" android:layout_width="match_parent" android:layout_height="wrap_content">' + clockview(c, 'date_text', 14, c.small, pattern, extra=extra) +
             '<FrameLayout android:id="@+id/date_months" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" '
             'android:layout_alignTop="@id/date_text" android:layout_alignBottom="@id/date_text"/></RelativeLayout>')
 
@@ -138,7 +138,7 @@ def date_months(c, name, extra=''):
 def day_row(c, hollow):
     """День тижня; поверх нього Weekday за потреби додає назви з великої літери — weekday.xml."""
     day = clockview(c, 'day_text', 32, 'light', 'EEEE', display=True)
-    return (f'<RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content">'
+    return (f'<RelativeLayout android:id="@+id/day_row" android:layout_width="match_parent" android:layout_height="wrap_content">'
             + (outlined(day, 'day_text', 'android:id="@+id/day_box" ') if hollow else day) +
             '<FrameLayout android:id="@+id/day_names" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" '
             f'android:layout_alignTop="@id/{"day_box" if hollow else "day_text"}" android:layout_alignBottom="@id/{"day_box" if hollow else "day_text"}"/></RelativeLayout>')
@@ -181,14 +181,14 @@ def weekday():
     for surface, shadow in (('wall', 'Modern'), ('card', None)):
         row(f'day_{surface}', clockview(Ctx(shadow), 'weekday_text', 32, 'light', 'EEEE', display=True))
         row(f'date_{surface}', clockview(Ctx(shadow), 'weekday_text', 14, 'light', 'EEEE, d MMMM'))
-    row('day_outline', outlined(clockview(Ctx(), 'weekday_text', 32, 'light', 'EEEE', display=True), 'weekday_text'))
+    row('day_outline', outlined(clockview(Ctx(), 'weekday_text', 32, 'light', 'EEEE', display=True), 'weekday_text', 'android:id="@+id/weekday_group" '))
 
 def save(name, kids, surface):
     open(os.path.join(RES, name + '.xml'), 'w', encoding='utf-8').write(f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- Згенеровано tools/make_layouts.py — не редагувати вручну -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/widget_layout" android:layout_width="match_parent" android:layout_height="match_parent"
-  android:orientation="vertical" {'android:gravity="center_vertical" ' if surface == 'card' else ''}android:padding="5dp">
+  android:orientation="vertical" android:clipToPadding="false" {'android:gravity="center_vertical" ' if surface == 'card' else ''}android:padding="5dp">
 <!-- Порожнє поле згори. Окремий елемент, бо поля RemoteViews задає лише в px, а висоту — в dp -->
 <FrameLayout android:id="@+id/head" android:layout_width="1dp" android:layout_height="1px"/>
 ''' + '\n'.join(kids) + '\n</LinearLayout>\n')

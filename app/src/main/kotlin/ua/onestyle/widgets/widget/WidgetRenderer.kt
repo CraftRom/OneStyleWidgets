@@ -30,6 +30,7 @@ import ua.onestyle.widgets.weather.Units
 import ua.onestyle.widgets.weather.Weather
 import java.time.ZoneId
 import java.util.Date
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Усе, що потрібно для малювання, крім самого віджета. */
@@ -112,6 +113,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
         val fit = fitter.fit(kind, config, size)
         val v = RemoteViews(context.packageName, layout(kind, config))
         sizes(v, kind, config, fit)
+        align(v, kind, config, fit.look)
         val main = colors(v, kind, config)
         dates(v, kind, config, fit, size, actions.getValue(Zone.DATE))
         if (outlined(kind, config)) outlineTime(v, config, fit.look, actions.getValue(Zone.CLOCK))
@@ -159,7 +161,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
             Kind.WEATHER_CLOCK -> {
                 text(l.des, R.id.weather_des)
                 pad(R.id.weather, top = l.desTop)
-                icon(l.des * 1.05f, 0f, l.des * .25f)
+                icon(l.des * 1.05f, l.des * (Fitter.LEAD - ICON_EDGE * 1.05f), l.des * .25f)
             }
         }
     }
@@ -175,6 +177,46 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
     }
 
     private fun px(dp: Float) = (dp * context.resources.displayMetrics.density).roundToInt()
+
+    /**
+     * Відступи оригіналу розраховано на його шрифт, а в системних і тематичних шрифтів інша висота рядка й ширші поля
+     * перед знаками. Тому кожному рядку даємо висоту оригінального, а перші знаки ставимо на спільну ліву лінію.
+     */
+    private fun align(v: RemoteViews, kind: Kind, config: WidgetConfig, l: Look) {
+        fun margin(id: Int, edge: Int, dp: Float) = v.setViewLayoutMargin(id, edge, dp, TypedValue.COMPLEX_UNIT_DIP)
+        fun row(id: Int, size: Float, family: String) {
+            val (top, bottom) = type.rowBox(family)
+            margin(id, RemoteViews.MARGIN_TOP, (Fitter.ROW_TOP - top) * size); margin(id, RemoteViews.MARGIN_BOTTOM, (Fitter.ROW_BOTTOM - bottom) * size)
+        }
+        // Справа наліво рядки починаються з іншого краю, там лишаємо як є
+        val isLtr = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_LTR
+        fun start(id: Int, size: Float, lead: Float) = margin(id, RemoteViews.MARGIN_START, if (isLtr) (Fitter.LEAD - lead) * size else 0f)
+
+        val small = if (config.style == Style.CLASSIC) Type.REGULAR else Type.LIGHT
+        val clock = type.clockFamily ?: Type.LIGHT
+        row(R.id.date_row, l.date, small)
+        if (kind != Kind.WEATHER) {
+            val id = if (outlined(kind, config)) R.id.time_row else R.id.clock_group
+            row(id, l.main, clock)
+            // Першою буває 0, 1 або 2. Найчастіше поле завелике саме перед «1»; решта заходить за лінію хіба на волосину
+            val digits = if (outlined(kind, config)) Type.PROPORTIONAL else Type.TABULAR
+            start(id, l.main, min(type.lead("1", clock, digits), min(type.lead("0", clock, digits), type.lead("2", clock, digits)) + Fitter.LEAD + .012f))
+        }
+        if (kind == Kind.CLOCK) row(R.id.day_row, l.day, Type.LIGHT)
+        val w = data.weather
+        if (kind != Kind.CLOCK) {
+            row(if (kind == Kind.WEATHER) R.id.weather_des else R.id.weather, l.des, small)
+            val text = w?.let { describe(it, config, data.units.temperature(it.temperature)) }?.toString()
+            if (kind == Kind.WEATHER || !config.showIcon || w == null) start(R.id.weather_des, l.des, lead(text, small))
+            else start(R.id.weather_des, l.des, Fitter.LEAD)
+        }
+        if (kind == Kind.WEATHER) {
+            row(R.id.temperature, l.main, Type.LIGHT)
+            start(R.id.temperature, l.main, lead(w?.let { data.units.temperature(it.temperature).toString() }, Type.LIGHT, if (config.style == Style.CLASSIC) null else Type.PROPORTIONAL))
+        }
+    }
+
+    private fun lead(text: String?, family: String, digits: String? = null) = if (text.isNullOrEmpty()) Fitter.LEAD else type.lead(text.take(1), family, digits)
 
     // --- Кольори -------------------------------------------------------------------------------
 
@@ -267,6 +309,10 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
                 row.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, if (isDay) fit.look.day else fit.look.date)
                 if (isDay) row.setFloat(id, "setLetterSpacing", fitter.daySpacing) else row.setViewPadding(id, 0, px(fit.look.dateTop), 0, 0)
             }
+            // Перша літера готового напису відома наперед, тож стає на ліву лінію точно
+            val first = fitter.weekday.literal(plain, date.dayOfWeek).trimStart('\'').take(1)
+            if (first.isNotEmpty() && first[0].isUpperCase()) row.setViewLayoutMargin(if (layout == R.layout.weekday_day_outline) R.id.weekday_group else R.id.weekday_text, RemoteViews.MARGIN_LEFT,
+                (Fitter.LEAD - type.lead(first, Type.LIGHT)) * (if (isDay) fit.look.day else fit.look.date), TypedValue.COMPLEX_UNIT_DIP)
             row.setColor(R.id.weekday_text, "setTextColor", if (isDay) mainColor(config) else secondColor(config))
             row.setOnClickPendingIntent(R.id.weekday_text, tap)
             o.addView(R.id.weekday_names, row)
@@ -423,6 +469,7 @@ class WidgetRenderer(private val context: Context, private val data: WeatherView
             Kind.WEATHER_CLOCK to CLOCK_IDS + R.id.weather_des,
         )
 
+        private const val ICON_EDGE = 1.9f / 24                 // порожнє поле всередині іконки погоди
         private const val OLD = 6 * 3_600_000L
         private const val MAX_VARIANTS = 16                     // більше RemoteViews не приймає
         internal val GRID = listOf(110f, 180f, 260f, 340f).flatMap { w -> listOf(40f, 100f, 170f).map { SizeF(w, it) } }

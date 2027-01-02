@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.os.Build
 import android.icu.text.SimpleDateFormat
 import android.text.format.DateFormat
@@ -80,6 +82,16 @@ class Type(context: Context, families: List<String> = if (isXiaomi) listOf(LIGHT
         p.getTextBounds("0", 0, 1, box); (box.exactCenterY() - p.fontMetrics.top) / UNIT
     }
 
+    /** Скільки em рядок TextView займає над базовою лінією і під нею. Питаємо сам рушій: з Android 13 правило інше. */
+    fun rowBox(family: String): Pair<Float, Float> = boxes.getOrPut(family) {
+        val l = StaticLayout.Builder.obtain("15", 0, 2, TextPaint(paint(family)), 10_000).setIncludePad(true).build()
+        l.getLineBaseline(0) / UNIT to (l.height - l.getLineBaseline(0)) / UNIT
+    }
+    private val boxes = HashMap<String, Pair<Float, Float>>()
+
+    /** Порожнє поле ліворуч від знака, em. */
+    fun lead(s: String, family: String, digits: String? = null): Float = Rect().let { paint(family, digits = digits).getTextBounds(s, 0, s.length, it); it.left / UNIT }
+
     /** Змінюється разом зі шрифтом телефона. */
     val signature: String get() = "$clockFamily $bolder " + listOf(LIGHT, REGULAR).joinToString(" ") { paint(it).measureText("0123 Wagф").toString() }
 
@@ -154,19 +166,20 @@ class Fitter(context: Context, private val type: Type) {
 
     /** Розмір вмісту в масштабі 1 з найдовшими днем і датою цієї мови: кегль не стрибає щодня. */
     private fun box(kind: Kind, style: Style, l: Look, form: Form): Pair<Float, Float> = with(Type) {
+        fun Paint.row() = max(line, ROW_TOP + ROW_BOTTOM)          // висоту рядка вирівняно під оригінал, див. WidgetRenderer.align
         val classic = style == Style.CLASSIC
         val light = type.paint(Type.LIGHT, l.spacing); val small = type.paint(if (classic) Type.REGULAR else Type.LIGHT)
         val clock = type.paint(type.clockFamily ?: Type.LIGHT, l.spacing, if (style == Style.OUTLINE) Type.PROPORTIONAL else Type.TABULAR)
         val pattern = datePattern(kind, style, form)
         val dateText = dates.getOrPut(pattern) { longest(listOf(pattern)) }.let { if (style == Style.CLASSIC) it.uppercase(locale) else it }
-        val date = small.widthOf(dateText) * l.date to small.line * l.date + l.dateTop
-        val time = (if (classic) clock.widthOf("0000") + COLON else clock.widthOf("00:00")) * l.main to clock.line * l.main + l.top
-        val des = small.line * l.des + l.desTop
+        val date = small.widthOf(dateText) * l.date to small.row() * l.date + l.dateTop
+        val time = (if (classic) clock.widthOf("0000") + COLON else clock.widthOf("00:00")) * l.main to clock.row() * l.main + l.top
+        val des = small.row() * l.des + l.desTop
         val rows = when (kind) {
-            Kind.CLOCK -> listOfNotNull(if (form.oneRow) null else type.paint(Type.LIGHT, daySpacing).widthOf(days) * l.day to light.line * l.day, time, date)
+            Kind.CLOCK -> listOfNotNull(if (form.oneRow) null else type.paint(Type.LIGHT, daySpacing).widthOf(days) * l.day to light.row() * l.day, time, date)
             Kind.WEATHER_CLOCK -> listOfNotNull(if (form.oneRow) null else date, 0f to des, time)
             Kind.WEATHER -> listOfNotNull(
-                light.widthOf("-28") * l.main + light.widthOf("°") * l.degree + l.main * (ICON + ICON_GAP) to max(light.line * l.main + l.top + des, light.line * l.slogan * 2 + SLOGAN),
+                light.widthOf("-28") * l.main + light.widthOf("°") * l.degree + l.main * (ICON + ICON_GAP) to max(light.row() * l.main + l.top + des, light.row() * l.slogan * 2 + SLOGAN),
                 if (form.oneRow) null else date,
             )
         }
@@ -184,6 +197,10 @@ class Fitter(context: Context, private val type: Type) {
     }
 
     companion object {
+        /** Рядок фірмового шрифту оригіналу: над базовою лінією, під нею, поле перед першим знаком (em). */
+        const val ROW_TOP = 1.064f
+        const val ROW_BOTTOM = .296f
+        const val LEAD = .032f
         const val SPACING = -0.03f                              // той самий, що в tools/make_layouts.py
         const val OUTLINE = 1.4f
         const val ICON = .62f                                   // іконка відносно температури
