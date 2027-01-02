@@ -3,7 +3,7 @@ import java.util.Properties
 plugins { id("com.android.application") }
 
 // Версія для локальної збірки. На GitHub її задає тег: v1.4.1 → 1.4.1 і номер збірки (release.yml).
-val version = "1.6.2"
+val version = "1.7.0"
 val versionNumber = version.split('.').map(String::toInt).let { (major, minor, patch) -> major * 1_000_000 + minor * 10_000 + patch * 100 }
 
 // Ключ підпису: змінні середовища (секрети GitHub), інакше keystore.properties. Без нього release
