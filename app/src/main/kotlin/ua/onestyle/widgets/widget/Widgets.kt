@@ -13,6 +13,8 @@ import android.widget.Toast
 import ua.onestyle.widgets.R
 import ua.onestyle.widgets.data.Kind
 import ua.onestyle.widgets.data.WidgetConfigStore
+import ua.onestyle.widgets.weather.Condition
+import ua.onestyle.widgets.weather.Weather
 import ua.onestyle.widgets.weather.WeatherScheduler
 import ua.onestyle.widgets.weather.WeatherStore
 
@@ -65,7 +67,11 @@ object WidgetUpdater {
         return providers.entries.firstOrNull { it.value.name == cls }?.key
     }
 
-    fun renderer(context: Context, isPreview: Boolean = false) = WeatherStore(context).let { WidgetRenderer(context, WeatherView(it.weather, it.units, it.place?.name), isPreview = isPreview) }
+    /** У прев'ю без погоди показуємо зразок: видно, як виглядатиме віджет, а не порожнє місце. */
+    fun renderer(context: Context, isPreview: Boolean = false) = WeatherStore(context).let {
+        val weather = it.weather ?: if (isPreview) Weather(18.0, Condition.PARTLY, isDay = true, time = System.currentTimeMillis()) else null
+        WidgetRenderer(context, WeatherView(weather, it.units, it.place?.name), isPreview = isPreview)
+    }
 
     /**
      * Розміри віджета в dp для всіх орієнтацій (і складаних екранів). Не кожна оболонка заповнює

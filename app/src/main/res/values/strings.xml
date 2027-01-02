@@ -87,6 +87,9 @@
   <string name="sec_compat">If the widget looks wrong</string>
   <string name="simple">Compatibility mode</string>
   <string name="simple_hint">Turn on if digits, the weekday or the date disappear or overlap. The widget then uses plain text only: no red digit in the clock, and weekdays as your language writes them.</string>
+  <string name="shadow">Light shadow</string>
+  <string name="shadow_hint">Helps text and the weather icon stand out on a busy wallpaper. Needed only for transparent themes.</string>
+  <string name="sec_content">What to show</string>
   <string name="done">Done</string>
   <string name="cancel">Cancel</string>
   <string name="save">Save</string>

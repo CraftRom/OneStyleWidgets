@@ -52,7 +52,7 @@ class WeatherActivity : AppCompatActivity() {
                 w.wind?.let { getString(R.string.wind, getString(units.windFormat, units.wind(it))) },
             ).joinToString(" · "))
             form.add(LinearLayout(this).apply { minimumHeight = dp(16) })
-            w.days.forEach { form.add(day(it)) }
+            if (w.days.isNotEmpty()) form.card(M.attr.colorSurfaceContainerLow) { w.days.forEach { form.add(day(it)) } }
         }
         form.text(WeatherSettings.status(this, store), color = M.attr.colorOnSurfaceVariant).apply { setPadding(0, dp(16), 0, dp(4)) }
         form.button(R.string.refresh) { WeatherSettings.refresh(this) }

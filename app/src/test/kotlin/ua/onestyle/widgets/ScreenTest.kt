@@ -78,6 +78,24 @@ class ScreenTest {
         }
     }
 
+    /** Вибір стилю й теми: прев'ю кожного варіанта, дотик вибирає і закриває. */
+    @Test fun choosingWithPreviews() {
+        addWidget(Kind.WEATHER_CLOCK, 20)
+        val a = Robolectric.buildActivity(ConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 20)).setup().get()
+        fun pick(row: Int, option: Int, name: String) {
+            (a.find(row).parent as View).performClick(); idle()
+            val root = dialog().window!!.decorView
+            root.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.AT_MOST)); root.layout(0, 0, 1000, root.measuredHeight)
+            dialogShot(name)
+            val cell = root.all().filterIsInstance<TextView>().first { it.text.toString() == a.getString(option) }.parent as ViewGroup
+            assertTrue((cell.getChildAt(0) as ViewGroup).childCount == 1)
+            cell.performClick(); idle(); assertTrue(!dialog().isShowing)
+        }
+        pick(R.string.style, R.string.style_classic, "pick_style"); pick(R.string.theme, R.string.theme_dark, "pick_theme")
+        WidgetConfigStore(app).load(20).let { assertEquals(Style.CLASSIC to Theme.DARK, it.style to it.theme) }
+        val shadow = a.find(R.string.shadow); assertTrue(!shadow.isEnabled)                  // на підкладці тінь не потрібна
+    }
+
     @Test fun configWithoutWidgetCloses() = assertTrue(Robolectric.buildActivity(ConfigActivity::class.java).setup().get().isFinishing)
 
     @Test fun resetActionsAndRestoreOverExistingWidget() {
@@ -97,7 +115,7 @@ class ScreenTest {
 
     @Test fun storeRoundTripAndRemap() {
         val s = WidgetConfigStore(app)
-        val c = WidgetConfig(Style.OUTLINE, Theme.DYNAMIC, ua.onestyle.widgets.data.Scale.FILL, false, Hours.H12, true, true, true, true, mapOf(Zone.DATE to Action.APP + "x.y"))
+        val c = WidgetConfig(Style.OUTLINE, Theme.DYNAMIC, ua.onestyle.widgets.data.Scale.FILL, false, Hours.H12, true, true, true, false, true, mapOf(Zone.DATE to Action.APP + "x.y"))
         s.save(1, c); s.save(11, WidgetConfig())
         assertEquals(c, s.load(1))
         s.remap(intArrayOf(1, 2), intArrayOf(2, 3))                         // нові id перетинаються зі старими
@@ -119,7 +137,7 @@ class ScreenTest {
         fun ask(brand: String, added: Boolean = false): AlertDialog? {
             org.robolectric.shadows.ShadowBuild.setBrand(brand); org.robolectric.shadows.ShadowBuild.setManufacturer(brand); ShadowDialog.reset()
             val a = Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true).get()
-            a.find(R.string.w_clock).performClick()
+            (a.window.decorView.all().filterIsInstance<TextView>().first { it.text.toString() == "+ " + a.getString(R.string.w_clock) }.parent as View).performClick()
             if (added) addWidget(Kind.CLOCK, 77)
             shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
             return ShadowDialog.getLatestDialog() as AlertDialog?

@@ -2,12 +2,7 @@ package ua.onestyle.widgets.ui
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.util.SizeF
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
@@ -30,7 +25,7 @@ class ConfigActivity : AppCompatActivity() {
     private lateinit var kind: Kind
     private lateinit var configs: WidgetConfigStore
     private lateinit var config: WidgetConfig
-    private lateinit var preview: FrameLayout
+    private lateinit var preview: WidgetPreview
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,23 +38,33 @@ class ConfigActivity : AppCompatActivity() {
 
         val form = Form(this)
         val weather = if (kind != Kind.CLOCK) WeatherSettings(this, form, ::drawPreview) else null
-        preview = previewFrame()
+        preview = WidgetPreview(this, kind).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(20), dp(12), dp(20), dp(4)) }
+        }
         look(form)
-        weather?.build()
+        content(form)
         taps(form)
+        weather?.let { form.group(R.string.sec_weather, it::build) }
         compatibility(form)
         val done = MaterialButton(this).apply { setText(R.string.done); setOnClickListener { finishConfig() } }
         form.show(header = preview, footer = done)
         drawPreview()
     }
 
-    private fun look(form: Form) {
-        form.section(R.string.sec_look)
-        form.choice(R.string.style, kind.styles, { getString(it.title) }, { config.style }) { change(config.copy(style = it)) }
-        form.choice(R.string.theme, Theme.entries, { getString(it.title) }, { config.theme }) { change(config.copy(theme = it)) }
+    private fun look(form: Form) = form.group(R.string.sec_look) {
+        fun sample(c: WidgetConfig) = WidgetPreview(this, kind).apply { show(c) }
+        form.previewChoice(R.string.style, kind.styles, { getString(it.title) }, { sample(config.copy(style = it)) }, { config.style }) { change(config.copy(style = it)) }
+        form.previewChoice(R.string.theme, Theme.entries, { getString(it.title) }, { sample(config.copy(theme = it)) }, { config.theme }) { change(config.copy(theme = it)) }
         form.choice(R.string.scale, Scale.entries, { getString(it.title) }, { config.scale }) { change(config.copy(scale = it)) }
         val red = form.switch(R.string.red_one, { config.redOne }) { change(config.copy(redOne = it)) }
         form.live { red.isEnabled = !config.style.ownColors }
+        val shadow = form.switch(R.string.shadow, { config.shadow }) { change(config.copy(shadow = it)) }
+        form.live { shadow.isEnabled = config.theme.transparent && config.style != Style.OUTLINE }
+        form.text(getString(R.string.shadow_hint), com.google.android.material.R.attr.textAppearanceBodySmall, com.google.android.material.R.attr.colorOnSurfaceVariant)
+    }
+
+    /** Що саме показує віджет. */
+    private fun content(form: Form) = form.group(R.string.sec_content) {
         if (kind != Kind.WEATHER) form.choice(R.string.hours, Hours.entries, { getString(it.title) }, { config.hours }) { change(config.copy(hours = it)) }
         if (kind != Kind.CLOCK) {
             form.switch(R.string.show_icon, { config.showIcon }) { change(config.copy(showIcon = it)) }
@@ -69,14 +74,12 @@ class ConfigActivity : AppCompatActivity() {
     }
 
     /** Внизу екрана: потрібно рідко, але тоді без цього ніяк. */
-    private fun compatibility(form: Form) {
-        form.section(R.string.sec_compat)
+    private fun compatibility(form: Form) = form.group(R.string.sec_compat) {
         form.switch(R.string.simple, { config.simple }) { change(config.copy(simple = it)) }
-        form.text(getString(R.string.simple_hint), color = com.google.android.material.R.attr.colorOnSurfaceVariant)
+        form.text(getString(R.string.simple_hint), com.google.android.material.R.attr.textAppearanceBodySmall, com.google.android.material.R.attr.colorOnSurfaceVariant)
     }
 
-    private fun taps(form: Form) {
-        form.section(R.string.sec_taps)
+    private fun taps(form: Form) = form.group(R.string.sec_taps) {
         for (zone in kind.zones) form.row(zone.title, { actionName(config.action(zone)) }) { pickAction(form, zone) }
     }
 
@@ -130,24 +133,5 @@ class ConfigActivity : AppCompatActivity() {
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
 
-    // --- Прев'ю: справжні RemoteViews поверх умовних шпалер -------------------------------------
-
-    private fun previewFrame() = object : FrameLayout(this) {
-        override fun dispatchTouchEvent(ev: android.view.MotionEvent) = true      // дотики в прев'ю нічого не відкривають
-    }.apply {
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(PREVIEW_HEIGHT + 32))
-            .apply { setMargins(dp(16), dp(12), dp(16), dp(4)) }
-    }
-
-    private fun drawPreview() {
-        val colors = if (config.theme == Theme.WALLPAPER_DARK) intArrayOf(0xFFF3E9DC.toInt(), 0xFFD5DDEA.toInt()) else intArrayOf(0xFF2C4163.toInt(), 0xFF5B6E92.toInt())
-        preview.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply { cornerRadius = dp(28).toFloat() }
-        val width = resources.configuration.screenWidthDp - 64
-        preview.removeAllViews()
-        preview.addView(WidgetUpdater.renderer(this, isPreview = true).render(kind, id, config, SizeF(width.toFloat(), PREVIEW_HEIGHT.toFloat())).apply(applicationContext, preview))
-    }
-
-    private companion object { const val PREVIEW_HEIGHT = 200 }
+    private fun drawPreview() = preview.show(config, id)
 }

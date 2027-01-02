@@ -68,6 +68,46 @@ class Form(private val activity: AppCompatActivity) {
         return card
     }
 
+    /** Розділ: заголовок і під ним картка з рядками. */
+    fun group(title: Int, content: () -> Unit) { section(title); card(M.attr.colorSurfaceContainerLow, content).setPadding(dp(16), dp(8), dp(16), dp(8)) }
+
+    /** Клітинки по дві в ряд; остання непарна не розтягується. */
+    fun grid(cells: List<View>) {
+        for (pair in cells.chunked(2)) {
+            val row = LinearLayout(activity)
+            for (i in 0..1) row.addView(pair.getOrNull(i) ?: View(activity), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(if (i == 0) 0 else dp(6), dp(4), if (i == 0) dp(6) else 0, dp(4)) })
+            box.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    /** Картинка з підписом; вибрану обведено. */
+    internal fun cell(picture: View, title: String, hint: String?, isSelected: Boolean, onClick: () -> Unit): View = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(8), dp(8), dp(8), dp(10))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(24).toFloat()
+            setColor(activity.themeColor(if (isSelected) M.attr.colorSecondaryContainer else M.attr.colorSurfaceContainerHigh))
+            if (isSelected) setStroke(dp(2), activity.themeColor(androidx.appcompat.R.attr.colorPrimary))
+        }
+        foreground = androidx.core.content.ContextCompat.getDrawable(activity, resolve(android.R.attr.selectableItemBackground))
+        this.isSelected = isSelected
+        addView(picture, LinearLayout.LayoutParams(-1, -2))
+        into(this) {
+            text(title, M.attr.textAppearanceTitleSmall).setPadding(dp(6), dp(8), dp(6), 0)
+            hint?.let { text(it, M.attr.textAppearanceBodySmall, M.attr.colorOnSurfaceVariant).setPadding(dp(6), 0, dp(6), 0) }
+        }
+        setOnClickListener { onClick() }
+    }
+
+    /** Вибір із прев'ю кожного варіанта: одразу видно, що зміниться. */
+    fun <T> previewChoice(title: Int, options: List<T>, label: (T) -> String, preview: (T) -> WidgetPreview, get: () -> T, set: (T) -> Unit) =
+        row(title, { label(get()) }) {
+            val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+            val dialog = MaterialAlertDialogBuilder(activity).setTitle(title).setView(ScrollView(activity).apply { addView(list) }).setNegativeButton(R_CANCEL, null).create()
+            into(list) { grid(options.map { o -> cell(preview(o), label(o), null, o == get()) { dialog.dismiss(); set(o); refresh() } }) }
+            dialog.show()
+        }
+
     /** Наповнює [target] замість екрана. */
     fun into(target: LinearLayout, content: () -> Unit) {
         val outer = box

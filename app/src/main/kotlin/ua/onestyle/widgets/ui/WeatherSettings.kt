@@ -37,7 +37,6 @@ class WeatherSettings(private val activity: AppCompatActivity, private val form:
     }
 
     fun build() {
-        form.section(R.string.sec_weather)
         form.row(R.string.place, { store.place?.label ?: activity.getString(R.string.place_none) }) { places.show() }
         form.choice(R.string.units, Units.entries, { activity.getString(it.title) }, { store.units }) { store.units = it; changed() }
         form.choice(R.string.provider, Provider.entries, ::providerLabel, { store.provider }) {

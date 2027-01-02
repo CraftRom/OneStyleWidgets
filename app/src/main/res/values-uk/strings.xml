@@ -84,6 +84,9 @@
   <string name="sec_compat">Якщо віджет показано неправильно</string>
   <string name="simple">Режим сумісності</string>
   <string name="simple_hint">Увімкніть, якщо цифри, день чи дата зникають або накладаються. Тоді віджет складається лише з простих написів: без червоної цифри в годиннику, а день тижня — як його пише система.</string>
+  <string name="shadow">Легка тінь</string>
+  <string name="shadow_hint">Допомагає тексту й іконці погоди читатися на строкатих шпалерах. Потрібна лише в прозорих темах.</string>
+  <string name="sec_content">Що показувати</string>
   <string name="done">Готово</string>
   <string name="cancel">Скасувати</string>
   <string name="save">Зберегти</string>

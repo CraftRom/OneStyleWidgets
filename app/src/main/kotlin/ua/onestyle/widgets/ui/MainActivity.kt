@@ -16,9 +16,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import ua.onestyle.widgets.R
 import ua.onestyle.widgets.data.Kind
+import ua.onestyle.widgets.data.WidgetConfig
 import ua.onestyle.widgets.data.WidgetConfigStore
 import ua.onestyle.widgets.weather.WeatherScheduler
 import ua.onestyle.widgets.weather.WeatherStore
+import ua.onestyle.widgets.widget.WidgetRenderer
 import ua.onestyle.widgets.widget.WidgetUpdater
 
 /** Головний екран: додати віджет, налаштувати наявні, погода, підказки для оболонки. */
@@ -27,6 +29,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var weather: WeatherSettings
     private lateinit var panel: UpdatePanel
     private var isOnTop = false
+    private var renderer: WidgetRenderer? = null
     private var watch: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +45,7 @@ class MainActivity : AppCompatActivity() {
     /** Перелік віджетів міг змінитися, поки екран був у фоні. */
     override fun onStart() {
         super.onStart()
-        WidgetUpdater.updateAll(this)
+        window.decorView.post { WidgetUpdater.updateAll(this) }           // спершу екран, потім робота
         // Оболонка могла скасувати фонову роботу: відкритий застосунок — гарантована нагода все відновити
         if (WidgetUpdater.hasWeather(this)) { WeatherScheduler.schedule(this); WeatherScheduler.catchUp(this) }
         panel.updater.checkIfDue()
@@ -58,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun build() {
         form.clear()
+        form.live { renderer = null }                                     // дані змінилися — прев'ю візьмуть нові
         form.title(getString(R.string.app_name))
         isOnTop = panel.isUrgent()
         if (isOnTop) form.add(panel.view)
@@ -66,24 +70,39 @@ class MainActivity : AppCompatActivity() {
         if (widgets.isNotEmpty()) {
             form.section(R.string.sec_widgets)
             val configs = WidgetConfigStore(this)
-            for ((kind, id) in widgets) form.row(kind.title, { configs.load(id).run { getString(style.title) + ", " + getString(theme.title) } }) {
-                startActivity(Intent(this, ConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
-            }
+            form.grid(widgets.map { (kind, id) ->
+                val config = configs.load(id)
+                form.cell(preview(kind, config), getString(kind.title), getString(config.style.title) + " · " + getString(config.theme.title), false) {
+                    startActivity(Intent(this, ConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+                }
+            })
         }
         form.section(R.string.sec_add)
-        Kind.entries.forEach { k -> form.button(k.title) { pin(k) } }
+        form.grid(Kind.entries.map { k -> form.cell(preview(k, WidgetConfig(showIcon = true)), "+ " + getString(k.title), getString(k.description), false) { pin(k) } })
 
-        weather.build()
-        form.button(R.string.a_details, tonal = false) { startActivity(Intent(this, WeatherActivity::class.java).addFlags(ONE_COPY)) }
+        form.group(R.string.sec_weather) {
+            weather.build()
+            form.button(R.string.a_details, tonal = false) { startActivity(Intent(this, WeatherActivity::class.java).addFlags(ONE_COPY)) }
+            form.liveText { getString(R.string.source, WeatherStore(this).source) }
+        }
 
         val oem = Oem.current
-        form.section(R.string.sec_background)
-        form.liveText { if (getSystemService(ActivityManager::class.java).isBackgroundRestricted) getString(R.string.bg_blocked) else null }
-        form.text(getString(oem.hint))
-        if (oem.screens.isNotEmpty()) form.button(R.string.oem_button) { openFirst(oem.screens.map { Intent().setComponent(it) }) }
-        form.button(R.string.oem_details, tonal = oem.screens.isEmpty()) { openFirst(emptyList()) }
+        form.group(R.string.sec_background) {
+            form.liveText { if (getSystemService(ActivityManager::class.java).isBackgroundRestricted) getString(R.string.bg_blocked) else null }
+            form.text(getString(oem.hint))
+            if (oem.screens.isNotEmpty()) form.button(R.string.oem_button) { openFirst(oem.screens.map { Intent().setComponent(it) }) }
+            form.button(R.string.oem_details, tonal = oem.screens.isEmpty()) { openFirst(emptyList()) }
+        }
         if (!isOnTop) { form.section(R.string.updates); form.add(panel.view) }
-        form.liveText { getString(R.string.source, WeatherStore(this).source) }
+    }
+
+    /** Нова погода чи одиниці одразу видно й у прев'ю. */
+    private fun preview(kind: Kind, config: WidgetConfig) = WidgetPreview(this, kind).also { p ->
+        // Перше малювання — після появи екрана: він відкривається одразу, а прев'ю підтягуються
+        var isReady = false
+        fun draw() = p.show(config, renderer = renderer ?: WidgetUpdater.renderer(this, isPreview = true).also { renderer = it })
+        form.live { if (isReady) draw() }
+        p.post { isReady = true; draw() }
     }
 
     private fun openUpdates() = startActivity(Intent(this, UpdateActivity::class.java))
