@@ -87,6 +87,8 @@
   <string name="shadow">Легка тінь</string>
   <string name="shadow_hint">Допомагає тексту й іконці погоди читатися на строкатих шпалерах. Потрібна лише в прозорих темах.</string>
   <string name="sec_content">Що показувати</string>
+  <string name="auto_color">Колір тексту за шпалерами</string>
+  <string name="auto_color_hint">Темний текст на світлих шпалерах, світлий на темних. Діє в прозорих темах; якщо вибрати прозору тему вручну, вимкнеться.</string>
   <string name="done">Готово</string>
   <string name="cancel">Скасувати</string>
   <string name="save">Зберегти</string>

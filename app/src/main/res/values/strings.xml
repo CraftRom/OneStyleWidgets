@@ -90,6 +90,8 @@
   <string name="shadow">Light shadow</string>
   <string name="shadow_hint">Helps text and the weather icon stand out on a busy wallpaper. Needed only for transparent themes.</string>
   <string name="sec_content">What to show</string>
+  <string name="auto_color">Text color from wallpaper</string>
+  <string name="auto_color_hint">Dark text on a light wallpaper, light text on a dark one. Works in transparent themes; choosing a transparent theme by hand turns it off.</string>
   <string name="done">Done</string>
   <string name="cancel">Cancel</string>
   <string name="save">Save</string>

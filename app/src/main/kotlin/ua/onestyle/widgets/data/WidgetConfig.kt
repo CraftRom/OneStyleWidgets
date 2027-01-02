@@ -79,6 +79,8 @@ data class WidgetConfig(
     val showUpdated: Boolean = false,
     /** Легка тінь під текстом та іконкою; потрібна лише без підкладки. */
     val shadow: Boolean = true,
+    /** Колір тексту за шпалерами; діє лише без підкладки. */
+    val autoColor: Boolean = false,
     /** Режим сумісності: лише прості написи без накладок — для лаунчерів, які складніше малюють із помилками. */
     val simple: Boolean = false,
     val actions: Map<Zone, String> = emptyMap(),
@@ -102,6 +104,7 @@ class WidgetConfigStore(context: Context) {
             showPlace = prefs.getBoolean("$id.place", d.showPlace),
             showUpdated = prefs.getBoolean("$id.updated", d.showUpdated),
             shadow = prefs.getBoolean("$id.shadow", d.shadow),
+            autoColor = prefs.getBoolean("$id.autoColor", d.autoColor),
             simple = prefs.getBoolean("$id.simple", d.simple),
             actions = Zone.entries.mapNotNull { z -> prefs.getString("$id.tap.$z", null)?.let { z to it } }.toMap(),
         )
@@ -119,6 +122,7 @@ class WidgetConfigStore(context: Context) {
         putBoolean("$id.place", c.showPlace)
         putBoolean("$id.updated", c.showUpdated)
         putBoolean("$id.shadow", c.shadow)
+        putBoolean("$id.autoColor", c.autoColor)
         putBoolean("$id.simple", c.simple)
         Zone.entries.forEach { z -> putString("$id.tap.$z", c.actions[z]) }
     }

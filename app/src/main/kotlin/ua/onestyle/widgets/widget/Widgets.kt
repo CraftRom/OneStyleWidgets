@@ -102,13 +102,14 @@ object WidgetUpdater {
         val configs = WidgetConfigStore(context)
         val renderer = renderer(context)
         for (id in ids) {
-            val config = configs.load(id)
+            val config = Wallpaper.resolve(context, configs.load(id))
             val sizes = sizes(manager.getAppWidgetOptions(id))
             val state = renderer.state(kind, id, config, sizes)
             if (!force && configs.drawn(id) == state) continue
             manager.updateAppWidget(id, renderer.render(kind, id, config, sizes))
             configs.setDrawn(id, state)
         }
+        Wallpaper.watch(context)
         if (renderer.fixedMonth) MonthName.arm(context, tomorrow = renderer.weekly)
     }
 }

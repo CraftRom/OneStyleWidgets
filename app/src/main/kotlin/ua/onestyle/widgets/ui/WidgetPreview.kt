@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import ua.onestyle.widgets.data.Kind
 import ua.onestyle.widgets.data.Theme
 import ua.onestyle.widgets.data.WidgetConfig
+import ua.onestyle.widgets.widget.Wallpaper
 import ua.onestyle.widgets.widget.WidgetRenderer
 import ua.onestyle.widgets.widget.WidgetUpdater
 import kotlin.math.roundToInt
@@ -26,8 +27,11 @@ class WidgetPreview(context: Context, private val kind: Kind, private val height
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; clipToOutline = true }
 
     /** [renderer] варто ділити між кількома прев'ю: вимірювання шрифту в ньому робиться один раз. */
-    fun show(config: WidgetConfig, widgetId: Int = 0, renderer: WidgetRenderer = WidgetUpdater.renderer(context, isPreview = true)) {
-        val colors = if (config.theme == Theme.WALLPAPER_DARK) intArrayOf(0xFFF3E9DC.toInt(), 0xFFD5DDEA.toInt()) else intArrayOf(0xFF2C4163.toInt(), 0xFF5B6E92.toInt())
+    fun show(chosen: WidgetConfig, widgetId: Int = 0, renderer: WidgetRenderer = WidgetUpdater.renderer(context, isPreview = true)) {
+        val config = Wallpaper.resolve(context, chosen)
+        // З автокольором тло — зі справжніх кольорів шпалер: видно, чому текст саме такий
+        val real = if (config.autoColor && config.theme.transparent) Wallpaper.colors(context)?.run { intArrayOf(primaryColor.toArgb(), (secondaryColor ?: primaryColor).toArgb()) } else null
+        val colors = real ?: if (config.theme == Theme.WALLPAPER_DARK) intArrayOf(0xFFF3E9DC.toInt(), 0xFFD5DDEA.toInt()) else intArrayOf(0xFF2C4163.toInt(), 0xFF5B6E92.toInt())
         background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply { cornerRadius = context.dp(20).toFloat() }
         removeAllViews()
         val stage = FrameLayout(context).apply { context.dp(EDGE).let { setPadding(it, it, it, it) } }

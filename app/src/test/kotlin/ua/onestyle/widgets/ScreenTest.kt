@@ -115,7 +115,7 @@ class ScreenTest {
 
     @Test fun storeRoundTripAndRemap() {
         val s = WidgetConfigStore(app)
-        val c = WidgetConfig(Style.OUTLINE, Theme.DYNAMIC, ua.onestyle.widgets.data.Scale.FILL, false, Hours.H12, true, true, true, false, true, mapOf(Zone.DATE to Action.APP + "x.y"))
+        val c = WidgetConfig(Style.OUTLINE, Theme.DYNAMIC, ua.onestyle.widgets.data.Scale.FILL, false, Hours.H12, true, true, true, false, true, true, mapOf(Zone.DATE to Action.APP + "x.y"))
         s.save(1, c); s.save(11, WidgetConfig())
         assertEquals(c, s.load(1))
         s.remap(intArrayOf(1, 2), intArrayOf(2, 3))                         // нові id перетинаються зі старими

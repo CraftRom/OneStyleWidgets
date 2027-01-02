@@ -54,7 +54,10 @@ class ConfigActivity : AppCompatActivity() {
     private fun look(form: Form) = form.group(R.string.sec_look) {
         fun sample(c: WidgetConfig) = WidgetPreview(this, kind).apply { show(c) }
         form.previewChoice(R.string.style, kind.styles, { getString(it.title) }, { sample(config.copy(style = it)) }, { config.style }) { change(config.copy(style = it)) }
-        form.previewChoice(R.string.theme, Theme.entries, { getString(it.title) }, { sample(config.copy(theme = it)) }, { config.theme }) { change(config.copy(theme = it)) }
+        form.previewChoice(R.string.theme, Theme.entries, { getString(it.title) }, { sample(config.copy(theme = it, autoColor = false)) }, { config.theme }) { change(config.copy(theme = it, autoColor = config.autoColor && !it.transparent)) }
+        val auto = form.switch(R.string.auto_color, { config.autoColor }) { change(config.copy(autoColor = it)) }
+        form.live { auto.isEnabled = config.theme.transparent && !config.style.ownColors }
+        form.text(getString(R.string.auto_color_hint), com.google.android.material.R.attr.textAppearanceBodySmall, com.google.android.material.R.attr.colorOnSurfaceVariant)
         form.choice(R.string.scale, Scale.entries, { getString(it.title) }, { config.scale }) { change(config.copy(scale = it)) }
         val red = form.switch(R.string.red_one, { config.redOne }) { change(config.copy(redOne = it)) }
         form.live { red.isEnabled = !config.style.ownColors }
